@@ -1,4 +1,4 @@
--- Data: what Warcraft Logs says, from the file the Phone Charger writes (the addon WoWMobile_LogsData, made by tools/convert.py until then).
+-- Data: what Warcraft Logs says, from the file the Charging Dock writes (the addon WoWMobile_LogsData, made by tools/convert.py until then).
 -- WoWMobile_LogsData = { v = 3, at = time, me = character key, done = { ["kind:key"] = { time, why there is nothing or false } },
 --   abilities = { [spell id] = { name, icon } }, zones = { { id, name, bosses = { { id, name }, ... } }, ... },
 --   rankings = { ["boss id:dps"|"hps"|"speed"] = { { name, class, spec, v, s = seconds, t, ilvl, g, gid, server, region, code, f, deaths }, ... } },
@@ -65,7 +65,7 @@ function L.Find(text)
 	return first
 end
 
--- What the phone would like to have. It goes to the charger with the saved settings, so with a /reload. The charger writes the answers
+-- What the phone would like to have. It goes to the dock with the saved settings, so with a /reload. The dock writes the answers
 -- into WoWMobile_LogsData, and what is new also into WoWMobile_LogsNew: that one isn't loaded yet, so it can be without another /reload.
 L.start, L.unsent = GetTime(), {} -- (what was asked since the last /reload)
 local function open(e) local d = L.D and L.D.done[e.kind .. ":" .. e.key] return not d or (tonumber(d[1]) or 0) < e.at end

@@ -12,8 +12,8 @@ Warcraft Logs on your phone, for World of Warcraft: Forever. An app for [WoW Mob
   point at a cast to read it, or press **Wide** to see the whole fight on the phone turned sideways.
 
 The data is by [Warcraft Logs](https://www.warcraftlogs.com). An addon can't go online, so the
-[WoW Mobile Phone Charger](https://github.com/boyaloxer/wow-mobile-market/tree/main/charger) brings it, with your own free API key. Your own
-page and the rankings come by themselves. For anything else press **Get it**, then **Check**: that reloads the screen, the charger gets
+[Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-market/tree/main/dock) brings it, with your own free API key. Your own
+page and the rankings come by themselves. For anything else press **Get it**, then **Check**: that reloads the screen, the dock gets
 it, and a few seconds later it is on your phone.
 
 ## Getting your Warcraft Logs key
@@ -24,14 +24,14 @@ A Warcraft Logs account is free, and so is the key. It is a **V2 client**, which
 2. Press **Create Client**. Any name works. The redirect URL can be `http://localhost`. Leave "Public Client" unchecked.
 3. Copy the **client secret** right away. **It is only shown this once.**
 4. Copy the **client ID**, the long code with dashes. It stays visible on that page.
-5. In the Phone Charger open **Logs**, press **Allow**, then **Add API key**, and paste both.
+5. In the Charging Dock open **Logs**, press **Allow**, then **Add API key**, and paste both.
 
 Good to know:
 
 - Already have a client, but not its secret? The site can't show it again. Create a new client.
 - The "V1 client name" and "V1 client key" in your profile are an older kind of key. They don't work here.
 - The client's name isn't its ID.
-- The key is yours alone. Don't post it or send it to anybody. The charger keeps it on your computer.
+- The key is yours alone. Don't post it or send it to anybody. The dock keeps it on your computer.
 
 ## Install
 

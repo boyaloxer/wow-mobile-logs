@@ -2,8 +2,18 @@
 local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local W, X = 340, 10
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.7", author = "WoW Mobile", start = "main" })
+local W, X = 340, 10 -- how wide a page's things are: 340 on a phone, more on a tablet (each page sets it first)
+local function room(body) W = body:GetWidth() - 2 * X end
+-- the columns below are written for a phone; on a wider page the numbers move apart and the names get the room
+local function fit(c)
+	local k = W / 340
+	if k == 1 then return c end
+	local o = {}
+	for i = 1, 7 do o[i] = c[i] end -- (not every column has them all)
+	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
+	return o
+end
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.8", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -48,6 +58,7 @@ local function line(parent, h, cols, onClick)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:Hide()
 	for i, c in ipairs(cols) do
+		c = fit(c)
 		local t = UI.Text(r, "", { size = c[4] or 13, justify = c[3], width = c[2], color = c[5] or "text", weight = c[6] })
 		t:SetPoint(c[3] == "RIGHT" and "RIGHT" or "LEFT", r, c[3] == "RIGHT" and "LEFT" or "LEFT", c[3] == "RIGHT" and c[1] + c[2] or c[1], c[7] or 0)
 		r[i] = t
@@ -63,6 +74,7 @@ local function head(s, cols) -- the names of the columns
 	r:SetSize(W, 22)
 	r.t = {}
 	for i, c in ipairs(cols) do
+		c = fit(c)
 		local t = UI.Text(r, c[4], { size = 11, color = "sub", justify = c[3], width = c[2] })
 		t:SetPoint("LEFT", r, "LEFT", c[1], 0)
 		r.t[i] = t
@@ -93,13 +105,13 @@ local function list(s, make, draw, most)
 	end
 	return l
 end
--- What the phone waits for, and the button that gets it. An addon can't go online: a /reload hands the list to the Phone Charger.
+-- What the phone waits for, and the button that gets it. An addon can't go online: a /reload hands the list to the Charging Dock.
 local function fresh() -- draws the page that is open again
 	local n = app:CurrentScreen()
 	local p = n and app.screens[n]
 	if p and p.def.onShow then p.def.onShow(p.body) end
 end
-local function due() local s = 2 for _, e in ipairs(L.Waiting(app)) do s = s + (e.kind == "guild" and 8 or 2) end return s end -- how long the charger should need
+local function due() local s = 2 for _, e in ipairs(L.Waiting(app)) do s = s + (e.kind == "guild" and 8 or 2) end return s end -- how long the dock should need
 local function ready() return GetTime() - L.start >= due() end
 local function check()
 	local l, unsent = L.Waiting(app), false
@@ -143,7 +155,7 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 		for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
 		local n = #l == 1 and "1 thing" or #l .. " things"
 		self.wait = not unsent and not L.tried and not app.db.old and not ready()
-		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or self.wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Phone Charger open?" or n .. " on the way.")
+		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or self.wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Charging Dock open?" or n .. " on the way.")
 		f.go:SetShown(not self.wait)
 		f.back:SetShown(self.wait) f.done:SetShown(self.wait)
 		f:SetShown(#l > 0)
@@ -167,7 +179,7 @@ app.onInit = function()
 			go(app, back.n, back.arg)
 			local m = back.q and back.q ~= "" and app.screens.main
 			if m then m.body.box:SetText(back.q) end
-			local function look() -- the charger is quick: what it got shows by itself
+			local function look() -- the dock is quick: what it got shows by itself
 				if #L.Waiting(app) == 0 or L.tried or app.db.old then return end
 				if not ready() then return C_Timer.After(.5, look) end
 				L.New(app)
@@ -178,7 +190,7 @@ app.onInit = function()
 	end
 end
 
--- a page that isn't here yet: the phone asks the charger for it
+-- a page that isn't here yet: the phone asks the dock for it
 local function missing(s)
 	local f = CreateFrame("Frame", nil, s.body)
 	f:SetSize(W, 132)
@@ -194,7 +206,7 @@ local function missing(s)
 		self.kind, self.key, self.label, self.who = kind, key, label, who
 		local asked, none = L.Asked(app, kind, key), L.None(kind, key)
 		t:SetText(label)
-		d:SetText(asked and (L.unsent[L.Asked(app, kind, key)] and "On the list. Add more, or press Check." or "The Phone Charger is getting it.") or none and none .. "." or "Not on your phone yet.")
+		d:SetText(asked and (L.unsent[L.Asked(app, kind, key)] and "On the list. Add more, or press Check." or "The Charging Dock is getting it.") or none and none .. "." or "Not on your phone yet.")
 		b:SetText(none and "Try again" or "Get it")
 		b:SetShown(not asked)
 		f:SetHeight(asked and 74 or 132)
@@ -207,6 +219,7 @@ end
 local function screen(name, title, build, draw) -- every page: a scroll, what is on it, and where the data is from
 	app:AddScreen(name, { title = title, build = function(body)
 		L.Load()
+		room(body)
 		local s = UI.Scroll(body)
 		body.scroll = s
 		s.bar = waitbar(s, body)
@@ -230,6 +243,7 @@ local function openFight(code, f, name, who) app:Open("fight", { code = code, f 
 ---------------------------------------------------------------------------
 app:AddScreen("main", { title = "Logs", build = function(body)
 	L.Load()
+	room(body)
 	local text = ""
 	local area = CreateFrame("Frame", nil, body)
 	area:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -54)
@@ -265,7 +279,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 	local pick = CreateFrame("Button", nil, s.body)
 	pick:SetSize(W, 44)
 	UI.Box(pick, 12, "surface")
-	local pname = UI.Text(pick, "", { size = 15, weight = "bold", width = 280 })
+	local pname = UI.Text(pick, "", { size = 15, weight = "bold", width = W - 60 })
 	pname:SetPoint("LEFT", pick, "LEFT", 14, 0)
 	UI.Glyph(pick, "chevron", 18, "sub"):SetPoint("RIGHT", pick, "RIGHT", -12, 0)
 	pick:RegisterForClicks("LeftButtonUp")
@@ -324,7 +338,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 		ranks:Set(not searching and rows or {})
 		if b and not rows and not searching then none:Set("rankings", b[1] .. ":" .. m, b[2] .. (m == "dps" and ", damage" or m == "hps" and ", healing" or ", speed")) end
 		s.bar:Refresh()
-		note:SetText(L.real and L.Note() or "Nothing from Warcraft Logs yet. The WoW Mobile Phone Charger brings it, with your own API key.")
+		note:SetText(L.real and L.Note() or "Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.")
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
 	end
@@ -371,9 +385,9 @@ local function character(name, mine)
 		body.icon = top:CreateTexture(nil, "ARTWORK")
 		body.icon:SetSize(40, 40)
 		body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
-		body.name = UI.Text(top, "", { size = 18, weight = "bold", width = 280 })
+		body.name = UI.Text(top, "", { size = 18, weight = "bold", width = W - 60 })
 		body.name:SetPoint("TOPLEFT", top, "TOPLEFT", 54, -4)
-		body.sub = UI.Text(top, "", { size = 12, color = "sub", width = 280 })
+		body.sub = UI.Text(top, "", { size = 12, color = "sub", width = W - 60 })
 		body.sub:SetPoint("TOPLEFT", top, "TOPLEFT", 54, -28)
 		s:Add(top, 2, X)
 		body.guild = s:Add(UI.Button(s.body, { text = "Guild", style = "soft", width = W, height = 38, onClick = function() if body.gid then app:Open("guild", { body.gid }) end end }), 10, X)
@@ -426,7 +440,7 @@ local function character(name, mine)
 		else
 			UI.Paint(body.name, "SetTextColor", "text")
 			body.name:SetText(mine and "Your character" or "")
-			body.sub:SetText(mine and "The Phone Charger will know who you are." or "")
+			body.sub:SetText(mine and "The Charging Dock will know who you are." or "")
 		end
 		body.gid = who and who.gid
 		body.guild:SetShown(who and who.g and body.gid and true or false)
@@ -538,7 +552,7 @@ local function guild(name, mine)
 		body.pick = CreateFrame("Button", nil, s.body)
 		body.pick:SetSize(W, 40)
 		UI.Box(body.pick, 12, "surface")
-		body.pickname = UI.Text(body.pick, "", { size = 14, weight = "bold", width = 280 })
+		body.pickname = UI.Text(body.pick, "", { size = 14, weight = "bold", width = W - 60 })
 		body.pickname:SetPoint("LEFT", body.pick, "LEFT", 14, 0)
 		UI.Glyph(body.pick, "chevron", 18, "sub"):SetPoint("RIGHT", body.pick, "RIGHT", -12, 0)
 		body.pick:RegisterForClicks("LeftButtonUp")
@@ -622,7 +636,7 @@ local function guild(name, mine)
 				body.pickname:SetText(boss and boss.name or "All bosses")
 				body.rcols.t[3]:SetText(boss and "Parse" or "Average")
 				body.rcols.t[4]:SetText(boss and (body.metric == "dps" and "DPS" or "HPS") or "Bosses")
-				body.norank:SetText(g.rankings and next(g.rankings) and "No kill in this guild's newest logs." or "The Phone Charger reads these from the guild's logs. They come with your next /reload.")
+				body.norank:SetText(g.rankings and next(g.rankings) and "No kill in this guild's newest logs." or "The Charging Dock reads these from the guild's logs. They come with your next /reload.")
 				body.heal:Refresh()
 			end
 			body.pick:SetShown(on) body.heal:SetShown(on) body.rcols:SetShown(#best > 0) body.norank:SetShown(on and #best == 0)
@@ -639,7 +653,7 @@ local function guild(name, mine)
 		local who = g or arg and arg[2]
 		body:SetTitle(mine and "Your guild" or "Guild")
 		L.Say(body.name, who and (g and g.name or who.g) or "Your guild")
-		body.sub:SetText(who and L.Where(who) .. (g and g.faction and ", " .. g.faction or "") .. (g and g.size and (", %d members"):format(g.size) or "") or "The Phone Charger will know your guild.")
+		body.sub:SetText(who and L.Where(who) .. (g and g.faction and ", " .. g.faction or "") .. (g and g.size and (", %d members"):format(g.size) or "") or "The Charging Dock will know your guild.")
 		body.Zone()
 		body.seg:SetShown(g ~= nil)
 		body.miss:Hide()
@@ -754,9 +768,9 @@ local function whoTop(body, s)
 	body.icon = top:CreateTexture(nil, "ARTWORK")
 	body.icon:SetSize(38, 38)
 	body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
-	body.name = UI.Text(top, "", { size = 17, weight = "bold", width = 230 })
+	body.name = UI.Text(top, "", { size = 17, weight = "bold", width = W - 110 })
 	body.name:SetPoint("TOPLEFT", top, "TOPLEFT", 50, -4)
-	body.sub = UI.Text(top, "", { size = 12, color = "sub", width = 240 })
+	body.sub = UI.Text(top, "", { size = 12, color = "sub", width = W - 100 })
 	body.sub:SetPoint("TOPLEFT", top, "TOPLEFT", 50, -27)
 	body.p = UI.Text(top, "", { size = 26, weight = "bold", justify = "RIGHT", width = 56 })
 	body.p:SetPoint("RIGHT", top, "RIGHT", -4, 0)
@@ -884,6 +898,7 @@ app.Wide = function() return wide end
 
 app:AddScreen("timeline", { title = "Timeline", build = function(body)
 	L.Load()
+	room(body)
 	local top = whoTop(body, body)
 	top:SetPoint("TOPLEFT", body, "TOPLEFT", X, 0)
 	local bar = CreateFrame("Frame", nil, body)

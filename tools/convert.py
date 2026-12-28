@@ -1,5 +1,5 @@
 """Turns the sampler's answers (logs-sample) into the file the Logs app loads. python3 tools/convert.py <logs-sample> <addon folder to make>
-The Phone Charger will write the same file. Data.lua says what is in it."""
+The Charging Dock will write the same file. Data.lua says what is in it."""
 import json, os, re, sys, time
 SRC, OUT = sys.argv[1], sys.argv[2]
 def J(n):
