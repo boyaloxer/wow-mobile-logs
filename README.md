@@ -4,7 +4,7 @@ Warcraft Logs on your phone, for World of Warcraft: Forever. An app for [WoW Mob
 
 - **Rankings**: damage, healing and speed for every boss. This is the first page, with the search on top.
 - **Search** for any player or guild.
-- **Guilds**: where they stand, their logs, and every pull of a boss.
+- **Guilds**: how the members rank on each boss, where the guild stands, its logs, and every pull of a boss.
 - **Players**: best and median on each boss, All Stars, and every parse they had.
 - **Fights**: everybody who was there, with their parse, damage, healing and damage taken.
 - **One player in a fight**: damage by ability, buffs and casts.
@@ -16,9 +16,26 @@ The data is by [Warcraft Logs](https://www.warcraftlogs.com). An addon can't go 
 page and the rankings come by themselves. For anything else press **Get it**, then **Check**: that reloads the screen, the charger gets
 it, and a few seconds later it is on your phone.
 
+## Getting your Warcraft Logs key
+
+A Warcraft Logs account is free, and so is the key. It is a **V2 client**, which has two parts: a client ID and a client secret.
+
+1. Sign in and open **[forever.warcraftlogs.com/api/clients](https://forever.warcraftlogs.com/api/clients)**.
+2. Press **Create Client**. Any name works. The redirect URL can be `http://localhost`. Leave "Public Client" unchecked.
+3. Copy the **client secret** right away. **It is only shown this once.**
+4. Copy the **client ID**, the long code with dashes. It stays visible on that page.
+5. In the Phone Charger open **Logs**, press **Allow**, then **Add API key**, and paste both.
+
+Good to know:
+
+- Already have a client, but not its secret? The site can't show it again. Create a new client.
+- The "V1 client name" and "V1 client key" in your profile are an older kind of key. They don't work here.
+- The client's name isn't its ID.
+- The key is yours alone. Don't post it or send it to anybody. The charger keeps it on your computer.
+
 ## Install
 
-Put the folder `WoWMobile_Logs` in `Interface/AddOns`, beside `WoWMobile` (3.0.0-alpha14 or newer).
+Put the folder `WoWMobile_Logs` in `Interface/AddOns`, beside `WoWMobile` (3.0.0-alpha15 or newer).
 
 ## For developers
 

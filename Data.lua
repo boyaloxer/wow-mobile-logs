@@ -6,6 +6,7 @@
 --     zones = { [zone id] = { best, med, points, most, rank, regionrank, serverrank, bosses = { [boss id] = { best, med, kills, v, fast, points, rank } } } },
 --     bosses = { [boss id] = { { p, t, v, s, ilvl, spec, code, f, g }, ... } } } },
 --   guilds = { [id] = { name, server, region, faction, size, ranks = { [zone id] = { progress, speed, raid = { world, region, server = { number, color } } } },
+--     rankings = { [boss id] = { dps = { { name, class, spec, parse, amount, code, fight }, ... }, hps = the same } }, -- the best of each member
 --     members = { { name, class, rank }, ... }, reports = { code, ... } } },
 --   reports = { [code] = { title, t, zone, zname, owner, g, gid, fights = { { id, b, name, kill, t, s, left, size }, ... } } },
 --   fights = { ["code:fight"] = { b, name, code, f, kill, t, s, size, g, gid, deaths, players = { { id, name, class, spec, ilvl, p, dmg, heal, taken,
@@ -66,7 +67,7 @@ end
 
 -- What the phone would like to have. It goes to the charger with the saved settings, so with a /reload. The charger writes the answers
 -- into WoWMobile_LogsData, and what is new also into WoWMobile_LogsNew: that one isn't loaded yet, so it can be without another /reload.
-L.born, L.unsent = time(), {} -- (what was asked since the last /reload)
+L.start, L.unsent = GetTime(), {} -- (what was asked since the last /reload)
 local function open(e) local d = L.D and L.D.done[e.kind .. ":" .. e.key] return not d or (tonumber(d[1]) or 0) < e.at end
 function L.Waiting(app)
 	local l = {}
@@ -81,7 +82,7 @@ function L.Ask(app, kind, key, label, who)
 	q[#q + 1], L.unsent[e] = e, true
 	while #q > 30 do table.remove(q, 1) end
 end
-function L.Asked(app, kind, key) for _, e in ipairs(L.Waiting(app)) do if e.kind == kind and e.key == key then return true end end end
+function L.Asked(app, kind, key) for _, e in ipairs(L.Waiting(app)) do if e.kind == kind and e.key == key then return e end end end
 function L.None(kind, key) local d = L.D.done[kind .. ":" .. key] return d and d[2] or nil end -- why there is nothing
 function L.New(app) -- loads what came in since. True when it was something.
 	L.tried = true
@@ -106,6 +107,25 @@ function L.GuildKills(g, boss)
 	end
 	table.sort(l, function(a, b) return a.fight.t > b.fight.t end)
 	return l
+end
+
+-- The best parses of a guild's members: on one boss, or their average over a raid. Who was at less than half of its bosses comes after the others.
+function L.GuildBest(g, zone, boss, metric)
+	local R, out, by, most = g.rankings or {}, {}, {}, 0
+	if boss then return R[boss] and R[boss][metric] or out end
+	for id, r in pairs(R) do
+		if L.bosses[id] and L.bosses[id].zone.id == zone then
+			if r[metric] and #r[metric] > 0 then most = most + 1 end
+			for _, p in ipairs(r[metric] or {}) do
+				local e = by[p[1]]
+				if not e then e = { p[1], p[2], p[3], 0, n = 0 } by[p[1]] = e out[#out + 1] = e end
+				e[4], e.n = e[4] + p[4], e.n + 1
+			end
+		end
+	end
+	for _, e in ipairs(out) do e[4], e.of, e.few = e[4] / e.n, most, e.n * 2 < most end
+	table.sort(out, function(a, b) if a.few ~= b.few then return b.few end if a[4] ~= b[4] then return a[4] > b[4] end return a[1] < b[1] end)
+	return out
 end
 
 function L.Clock(s, tenths) if tenths then return ("%d:%04.1f"):format(s / 60, s % 60) end s = math.floor(s + .5) return ("%d:%02d"):format(s / 60, s % 60) end

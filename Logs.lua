@@ -3,7 +3,7 @@ local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local W, X = 340, 10
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .3, .1, .2 }, version = "0.4", author = "WoW Mobile", start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .3, .1, .2 }, version = "0.5", author = "WoW Mobile", start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -31,7 +31,7 @@ local function class(t, c, text)
 end
 local function specIcon(t, c, s)
 	local f = c and (SPEC[c .. (s or "")] or ANY[c])
-	t:SetShown(f ~= nil)
+	t:SetShown(f and true or false)
 	if f then t:SetTexture("Interface\\Icons\\" .. f) t:SetTexCoord(.07, .93, .07, .93) end
 end
 local function fill(f, color, alpha, layer) local t = f:CreateTexture(nil, layer or "BACKGROUND") t:SetTexture(WHITE) UI.Paint(t, "SetVertexColor", color, alpha) return t end
@@ -99,13 +99,14 @@ local function fresh() -- draws the page that is open again
 	local p = n and app.screens[n]
 	if p and p.def.onShow then p.def.onShow(p.body) end
 end
-local function ready() return L.born + 4 + 3 * #L.Waiting(app) end -- when the charger should be done
+local function due() return 2 + 2 * #L.Waiting(app) end -- how long the charger should need
+local function ready() return GetTime() - L.start >= due() end
 local function check()
 	local l, unsent = L.Waiting(app), false
 	for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
 	if #l == 0 then return end
 	if not unsent and not L.tried and not app.db.old then
-		if time() < ready() then return end
+		if not ready() then return end
 		L.New(app)
 		return fresh()
 	end
@@ -116,40 +117,59 @@ local function check()
 	if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
 end
 app.Check = check
-local function waitbar(s)
-	local f = CreateFrame("Frame", nil, s.body)
+local function waitbar(s, body) -- at the bottom, over the page: nothing jumps when it comes or goes
+	local f = CreateFrame("Frame", nil, body)
 	f:SetSize(W, 50)
+	f:SetPoint("BOTTOM", body, "BOTTOM", 0, 8)
+	f:SetFrameLevel(body:GetFrameLevel() + 14)
+	f:EnableMouse(true)
 	UI.Box(f, 14, "raised")
 	f.text = UI.Text(f, "", { size = 13, weight = "medium", width = W - 124, lines = 2 })
 	f.text:SetPoint("LEFT", f, "LEFT", 14, 0)
 	f.go = UI.Button(f, { text = "Check", width = 86, height = 34, onClick = check })
 	f.go:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+	f.back = fill(f, "line", nil, "ARTWORK")
+	f.back:SetSize(90, 4)
+	f.back:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+	f.done = fill(f, "accent", nil, "OVERLAY")
+	f.done:SetHeight(4)
+	f.done:SetPoint("LEFT", f.back, "LEFT", 0, 0)
+	f.room = CreateFrame("Frame", nil, s.body) -- the end of the page can still be read above it
+	f.room:SetSize(W, 56)
+	f.room:Hide()
+	f:SetScript("OnUpdate", function(self) if self.wait then self.done:SetWidth(math.max(1, 90 * math.min(1, (GetTime() - L.start) / due()))) end end)
 	function f:Refresh()
 		local l, unsent = L.Waiting(app), false
 		for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
 		local n = #l == 1 and "1 thing" or #l .. " things"
-		local wait = not unsent and not L.tried and not app.db.old and time() < ready()
-		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Phone Charger open?" or n .. " on the way.")
-		f.go:SetShown(not wait)
+		self.wait = not unsent and not L.tried and not app.db.old and not ready()
+		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or self.wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Phone Charger open?" or n .. " on the way.")
+		f.go:SetShown(not self.wait)
+		f.back:SetShown(self.wait) f.done:SetShown(self.wait)
 		f:SetShown(#l > 0)
+		if f.room:IsShown() ~= (#l > 0) then f.room:SetShown(#l > 0) s:Layout() end
 	end
 	f:Hide()
-	return s:Add(f, 2, X)
+	return f
 end
 app.onInit = function()
 	if type(app.db.ask) ~= "table" then app.db.ask = {} end
 	local back = app.db.back
 	app.db.back = nil
 	if type(back) == "table" and back.n and app.defs[back.n] and time() - (back.at or 0) < 120 then -- after Check: the page it was on
-		C_Timer.After(.5, function() app:Open(back.n, back.arg) local m = back.q and back.q ~= "" and app.screens.main if m then m.body.box:SetText(back.q) end end)
-		C_Timer.After(1, function()
+		C_Timer.After(.05, function() -- the logs first: reading them takes a moment, and then everything is there at once
 			L.Load()
 			-- the newest file had it when it was loaded, and still it wasn't there: this game reads such files only once
 			if app.db.tried and not app.db.old then for _, e in ipairs(app.db.ask) do local d = L.D.done[e.kind .. ":" .. e.key] if d and d[1] >= e.at and d[1] + 3 < app.db.tried then app.db.old = true end end end
 			app.db.tried = nil
+			L.start = GetTime()
+			local go = app.Resume or app.Open -- (a phone before alpha15)
+			go(app, back.n, back.arg)
+			local m = back.q and back.q ~= "" and app.screens.main
+			if m then m.body.box:SetText(back.q) end
 			local function look() -- the charger is quick: what it got shows by itself
-				if #L.Waiting(app) == 0 or L.tried or app.db.old then return fresh() end
-				if time() < ready() then return C_Timer.After(1, look) end
+				if #L.Waiting(app) == 0 or L.tried or app.db.old then return end
+				if not ready() then return C_Timer.After(.5, look) end
 				L.New(app)
 				fresh()
 			end
@@ -167,16 +187,17 @@ local function missing(s)
 	t:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
 	local d = UI.Text(f, "", { size = 12, color = "sub", width = W - 32, lines = 3 })
 	d:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -6)
-	local b = UI.Button(f, { text = "Get it", width = 110, onClick = function() L.Ask(app, f.kind, f.key, f.label, f.who) f:Set(f.kind, f.key, f.label, f.who) if s.bar then s.bar:Refresh() s:Layout() end end })
+	local b = UI.Button(f, { text = "Get it", width = 110, onClick = function() L.Ask(app, f.kind, f.key, f.label, f.who) f:Set(f.kind, f.key, f.label, f.who) if s.bar then s.bar:Refresh() end end })
 	b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
 	function f:Set(kind, key, label, who)
 		key = tostring(key)
 		self.kind, self.key, self.label, self.who = kind, key, label, who
 		local asked, none = L.Asked(app, kind, key), L.None(kind, key)
 		t:SetText(label)
-		d:SetText(asked and "On the list. Add more, or press Check above." or none and none .. "." or "Not on your phone yet.")
+		d:SetText(asked and (L.unsent[L.Asked(app, kind, key)] and "On the list. Add more, or press Check." or "The Phone Charger is getting it.") or none and none .. "." or "Not on your phone yet.")
 		b:SetText(none and "Try again" or "Get it")
 		b:SetShown(not asked)
+		f:SetHeight(asked and 74 or 132)
 		self:Show()
 		s:Layout()
 	end
@@ -188,9 +209,10 @@ local function screen(name, title, build, draw) -- every page: a scroll, what is
 		L.Load()
 		local s = UI.Scroll(body)
 		body.scroll = s
-		s.bar = waitbar(s)
+		s.bar = waitbar(s, body)
 		build(body, s)
 		body.note = s:Paragraph("")
+		s:Add(s.bar.room, 0, X)
 	end, onShow = function(body, arg)
 		if arg ~= nil then body.arg = arg body.fresh = true end
 		draw(body, body.arg, arg ~= nil)
@@ -214,7 +236,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 	area:SetSize(body:GetWidth(), body:GetHeight() - 54)
 	local s = UI.Scroll(area)
 	body.scroll = s
-	s.bar = waitbar(s)
+	s.bar = waitbar(s, body)
 	-- what the search finds
 	local found = list(s, function(p)
 		local r = line(p, 46, { { 14, 240, "LEFT", 14, nil, "medium", 8 }, { 14, 240, "LEFT", 12, "sub", nil, -10 }, { 256, 70, "RIGHT", 12, "sub" } })
@@ -259,12 +281,13 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 	end, function(r, e, i)
 		local speed = (app.db.metric or "dps") == "speed"
 		r[1]:SetText(i)
+		for n = 2, 3 do r[n]:SetPoint("LEFT", r, "LEFT", speed and 42 or 64, n == 2 and 8 or -9) end
 		if speed then
 			UI.Paint(r[2], "SetTextColor", "text")
 			L.Say(r[2], e.g or "No guild")
 			r[3]:SetText(L.Where(e) .. ", " .. L.Day(e.t))
 			r[4]:SetText(L.Clock(e.s))
-			r[5]:SetText((e.deaths or 0) == 0 and "no deaths" or e.deaths .. (e.deaths == 1 and " death" or " deaths"))
+			r[5]:SetText(e.deaths or 0)
 			r.go = function() if e.gid then app:Open("guild", { e.gid, e }) else openFight(e.code, e.f, boss()[2]) end end
 		else
 			class(r[2], e.class, e.name)
@@ -277,6 +300,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 	end)
 	local none = missing(s)
 	local note = s:Paragraph("")
+	s:Add(s.bar.room, 0, X)
 	function body.Draw(fresh)
 		local want = strtrim(text)
 		local searching = want ~= ""
@@ -293,8 +317,10 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 		local rows = b and L.D.rankings[b[1] .. ":" .. m]
 		if b then pname:SetText(b[2]) end
 		cols:SetShown(not searching and rows ~= nil)
+		cols.t[2]:SetText(m == "speed" and "Guild" or "Name")
+		cols.t[2]:SetPoint("LEFT", cols, "LEFT", m == "speed" and 42 or 64, 0)
 		cols.t[3]:SetText(m == "dps" and "DPS" or m == "hps" and "HPS" or "Time")
-		cols.t[4]:SetText(m == "speed" and "" or "Time")
+		cols.t[4]:SetText(m == "speed" and "Deaths" or "Time")
 		ranks:Set(not searching and rows or {})
 		if b and not rows and not searching then none:Set("rankings", b[1] .. ":" .. m, b[2] .. (m == "dps" and ", damage" or m == "hps" and ", healing" or ", speed")) end
 		s.bar:Refresh()
@@ -302,7 +328,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
 	end
-	local box = UI.Input(body, { hint = "Search for a player or guild", max = 40, width = W, onChange = function(t) text = t if body.Draw then body.Draw(true) end end })
+	local box = UI.Input(body, { hint = "Search for a player or guild", max = 40, clear = true, width = W, onChange = function(t) text = t if body.Draw then body.Draw(true) end end })
 	box:SetPoint("TOP", body, "TOP", 0, -4)
 	body.box = box
 end, onShow = function(body) body.Draw() end })
@@ -310,9 +336,17 @@ end, onShow = function(body) body.Draw() end })
 screen("bosses", "Choose a boss", function(body, s)
 	body.list = list(s, function(p) return line(p, 46, { { 14, 280, "LEFT", 15, nil, "medium" } }) end, function(r, b)
 		r[1]:SetText(b[2])
-		r.go = function() app.db.boss = b[1] app:Back() end
+		r.go = function() if body.of then app.db.gboss = b[1] or nil else app.db.boss = b[1] end app:Back() end
 	end)
-end, function(body, z) if z then body:SetTitle(z.name) body.list:Set(z.bosses) end end)
+end, function(body, z)
+	if not z then return end
+	body.of = z.of
+	body:SetTitle(z.name)
+	local l = {}
+	if z.of then l[1] = { false, "All bosses" } end
+	for _, b in ipairs(z.bosses) do l[#l + 1] = b end
+	body.list:Set(l)
+end)
 
 ---------------------------------------------------------------------------
 -- A character: how they do on each boss
@@ -489,13 +523,44 @@ local function guild(name, mine)
 	screen(name, "", function(body, s)
 		body.name = s:Add(UI.Text(s.body, "", { size = 20, weight = "bold", width = W }), 2, X + 4)
 		body.sub = s:Add(UI.Text(s.body, "", { size = 12, color = "sub", width = W }), 5, X + 4)
-		body.show = "bosses"
-		body.ranks = head(s, { { 10, 110, "LEFT", "Hyjal Summit" }, { 126, 64, "RIGHT", "World" }, { 194, 64, "RIGHT", "Region" }, { 262, 68, "RIGHT", "Server" } })
+		body.show, body.metric = "ranks", "dps"
+		local z = {}
+		for i, e in ipairs(L.zones) do z[i] = { e.id, e.name } end
+		body.zone = L.zones[2] and L.zones[2].id or L.zones[1] and L.zones[1].id
+		if #z > 1 then body.zones = s:Add(UI.Segment(s.body, { options = z, width = W, get = function() return body.zone end, set = function(v) body.zone, body.boss = v, nil body.Zone() end }), 10, X) end
+		body.ranks = head(s, { { 10, 110, "LEFT", "" }, { 126, 64, "RIGHT", "World" }, { 194, 64, "RIGHT", "Region" }, { 262, 68, "RIGHT", "Server" } })
 		body.rank = list(s, function(p) return line(p, 34, { { 10, 120, "LEFT", 14, nil, "medium" }, { 126, 64, "RIGHT", 14, nil, "bold" }, { 194, 64, "RIGHT", 14, nil, "bold" }, { 262, 68, "RIGHT", 14, nil, "bold" } }) end, function(r, e)
 			r[1]:SetText(e[1])
 			for i = 1, 3 do standing(r[i + 1], e[2] and e[2][i]) end
 		end)
-		body.seg = s:Add(UI.Segment(s.body, { options = { { "bosses", "Bosses" }, { "logs", "Logs" }, { "people", "Members" } }, width = W, get = function() return body.show end, set = function(v) body.show = v body.Part() end }), 14, X)
+		body.seg = s:Add(UI.Segment(s.body, { options = { { "ranks", "Rankings" }, { "bosses", "Bosses" }, { "logs", "Logs" }, { "people", "Members" } }, width = W, get = function() return body.show end, set = function(v) body.show = v body.Part() end }), 14, X)
+		-- the best parses of its members: on one boss, or on average over the raid
+		body.pick = CreateFrame("Button", nil, s.body)
+		body.pick:SetSize(W, 40)
+		UI.Box(body.pick, 12, "surface")
+		body.pickname = UI.Text(body.pick, "", { size = 14, weight = "bold", width = 280 })
+		body.pickname:SetPoint("LEFT", body.pick, "LEFT", 14, 0)
+		UI.Glyph(body.pick, "chevron", 18, "sub"):SetPoint("RIGHT", body.pick, "RIGHT", -12, 0)
+		body.pick:RegisterForClicks("LeftButtonUp")
+		body.pick:SetScript("OnClick", function() for _, e in ipairs(L.zones) do if e.id == body.zone then app:Open("bosses", { name = e.name, bosses = e.bosses, of = name }) end end end)
+		s:Add(body.pick, 8, X)
+		body.heal = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" } }, width = W, get = function() return body.metric end, set = function(v) body.metric = v body.Part() end }), 8, X)
+		body.rcols = head(s, { { 2, 28, "RIGHT", "#" }, { 64, 130, "LEFT", "Name" }, { 200, 50, "RIGHT", "" }, { 256, 74, "RIGHT", "" } })
+		body.best = list(s, function(p)
+			local r = line(p, 38, { { 2, 28, "RIGHT", 13, "sub" }, { 64, 146, "LEFT", 14, nil, "medium" }, { 210, 40, "RIGHT", 16, nil, "bold" }, { 256, 74, "RIGHT", 13, "sub" } })
+			r.icon:SetSize(24, 24)
+			r.icon:SetPoint("LEFT", r, "LEFT", 35, 0)
+			return r
+		end, function(r, e, i)
+			r[1]:SetText(i)
+			class(r[2], e[2], e[1])
+			specIcon(r.icon, e[2], e[3])
+			parse(r[3], e[4])
+			r[4]:SetText(e.n and ("%d of %d"):format(e.n, e.of) or (e[5] or 0) > 0 and L.Num(e[5]) or "")
+			local g = body.g
+			r.go = e.n and function() app:Open("char", { L.Key(e[1], g.server, g.region), { name = e[1], class = e[2], spec = e[3], server = g.server, region = g.region, g = g.name } }) end or function() openFight(e[6], e[7], body.pickname:GetText(), e[1]) end
+		end)
+		body.norank = s:Add(UI.Text(s.body, "", { size = 13, color = "sub", width = W - 20, lines = 3 }), 14, X + 10)
 		body.cols = head(s, { { 10, 170, "LEFT", "" }, { 186, 60, "RIGHT", "" }, { 250, 80, "RIGHT", "" } })
 		body.list = list(s, function(p)
 			local r = line(p, 44, { { 10, 200, "LEFT", 14, nil, "medium", 8 }, { 10, 200, "LEFT", 11, "sub", nil, -9 }, { 186, 60, "RIGHT", 13 }, { 250, 80, "RIGHT", 13, "sub" } })
@@ -520,18 +585,27 @@ local function guild(name, mine)
 			end
 		end)
 		body.miss = missing(s)
+		function body.Zone()
+			local ranks, r = {}, body.g and body.g.ranks and body.g.ranks[body.zone]
+			if r then for _, e in ipairs({ { "Progress", r.progress }, { "Kill speed", r.speed }, { "Full clear", r.raid } }) do if e[2] then ranks[#ranks + 1] = e end end end
+			for _, z in ipairs(L.zones) do if z.id == body.zone then body.ranks.t[1]:SetText(z.name) end end
+			if body.zones then body.zones:SetShown(body.g ~= nil) body.zones:Refresh() end
+			body.ranks:SetShown(#ranks > 0)
+			body.rank:Set(ranks)
+			body.Part()
+		end
 		function body.Part()
 			local g = body.g
 			body.seg:Refresh()
 			local rows = {}
 			if g and body.show == "bosses" then
 				for _, z in ipairs(L.zones) do
-					for _, b in ipairs(z.bosses) do
+					for _, b in ipairs(z.id == body.zone and z.bosses or {}) do
 						local e = { id = b[1], name = b[2], kills = 0, wipes = 0 }
 						for _, k in ipairs(L.GuildKills(g, b[1])) do
 							if k.fight.kill then e.kills, e.last, e.fast = e.kills + 1, e.last or k.fight.t, math.min(e.fast or k.fight.s, k.fight.s) else e.wipes = e.wipes + 1 end
 						end
-						if e.kills + e.wipes > 0 or z.id == 3002 then rows[#rows + 1] = e end
+						rows[#rows + 1] = e
 					end
 				end
 			elseif g and body.show == "logs" then
@@ -539,7 +613,20 @@ local function guild(name, mine)
 					local r = L.D.reports[code]
 					if r then local n = 0 for _, f in ipairs(r.fights) do if f.kill then n = n + 1 end end rows[#rows + 1] = { code = code, r = r, kills = n } end
 				end
-			elseif g then rows = g.members or {} end
+			elseif g and body.show == "people" then rows = g.members or {} end
+			local best, on = {}, g and body.show == "ranks" or false
+			if on then
+				local boss = app.db.gboss
+				boss = boss and L.bosses[boss] and L.bosses[boss].zone.id == body.zone and L.bosses[boss] or nil
+				best = L.GuildBest(g, body.zone, boss and boss.id, body.metric)
+				body.pickname:SetText(boss and boss.name or "All bosses")
+				body.rcols.t[3]:SetText(boss and "Parse" or "Average")
+				body.rcols.t[4]:SetText(boss and (body.metric == "dps" and "DPS" or "HPS") or "Bosses")
+				body.norank:SetText(g.rankings and next(g.rankings) and "No kill in this guild's newest logs." or "The Phone Charger reads these from the guild's logs. They come with your next /reload.")
+				body.heal:Refresh()
+			end
+			body.pick:SetShown(on) body.heal:SetShown(on) body.rcols:SetShown(#best > 0) body.norank:SetShown(on and #best == 0)
+			body.best:Set(best)
 			body.cols:SetShown(g and body.show == "bosses" or false)
 			body.cols.t[1]:SetText("Boss") body.cols.t[2]:SetText("Fastest")
 			body.list:Set(rows)
@@ -553,15 +640,8 @@ local function guild(name, mine)
 		body:SetTitle(mine and "Your guild" or "Guild")
 		L.Say(body.name, who and (g and g.name or who.g) or "Your guild")
 		body.sub:SetText(who and L.Where(who) .. (g and g.faction and ", " .. g.faction or "") .. (g and g.size and (", %d members"):format(g.size) or "") or "The Phone Charger will know your guild.")
-		local ranks = {}
-		if g then for zid, r in pairs(g.ranks or {}) do
-			for _, z in ipairs(L.zones) do if z.id == zid then body.ranks.t[1]:SetText(z.name) end end
-			for _, e in ipairs({ { "Progress", r.progress }, { "Kill speed", r.speed }, { "Full clear", r.raid } }) do if e[2] then ranks[#ranks + 1] = e end end
-		end end
-		body.ranks:SetShown(#ranks > 0)
-		body.rank:Set(ranks)
+		body.Zone()
 		body.seg:SetShown(g ~= nil)
-		body.Part()
 		body.miss:Hide()
 		if not g and gid then body.miss:Set("guild", gid, who and (who.g or who.name) or "This guild") end
 	end)
@@ -828,7 +908,7 @@ app:AddScreen("timeline", { title = "Timeline", build = function(body)
 	area:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -60)
 	area:SetSize(body:GetWidth(), 200)
 	local s = UI.Scroll(area)
-	s.bar = waitbar(s)
+	s.bar = waitbar(s, body)
 	body.area, body.bar2, body.miss = area, s.bar, missing(s)
 end, onShow = function(body, arg)
 	arg = arg or body.arg
