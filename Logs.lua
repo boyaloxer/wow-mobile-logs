@@ -13,7 +13,7 @@ local function fit(c)
 	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.8", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.9", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -217,7 +217,7 @@ local function missing(s)
 	return s:Add(f, 14, X)
 end
 local function screen(name, title, build, draw) -- every page: a scroll, what is on it, and where the data is from
-	app:AddScreen(name, { title = title, build = function(body)
+	app:AddScreen(name, { title = title, keep = function(arg) return arg end, restore = function(arg) return arg end, build = function(body)
 		L.Load()
 		room(body)
 		local s = UI.Scroll(body)
@@ -241,7 +241,7 @@ local function openFight(code, f, name, who) app:Open("fight", { code = code, f 
 ---------------------------------------------------------------------------
 -- Rankings, with the search on top
 ---------------------------------------------------------------------------
-app:AddScreen("main", { title = "Logs", build = function(body)
+app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, body and body.box:GetText() or "" end, returned = function(body, q) if q ~= "" and body.box:GetText() ~= q then body.box:SetText(q) end end, build = function(body)
 	L.Load()
 	room(body)
 	local text = ""
@@ -896,7 +896,7 @@ local function lay(f, log, title, back) -- the phone on its side
 end
 app.Wide = function() return wide end
 
-app:AddScreen("timeline", { title = "Timeline", build = function(body)
+app:AddScreen("timeline", { title = "Timeline", keep = function(arg) return arg end, restore = function(arg) return arg end, build = function(body)
 	L.Load()
 	room(body)
 	local top = whoTop(body, body)
