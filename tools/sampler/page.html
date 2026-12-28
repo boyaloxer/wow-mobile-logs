@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Logs sampler</title>
+<style>:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#1a1a1e;color:#dfe0e4;font:16px/1.45 "Segoe UI",system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:48px 24px}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 20px;color:#b5b6be}
+label{display:block;font-weight:600;margin:16px 0 6px}input{width:100%;height:44px;padding:0 12px;border:1px solid #3c3c44;border-radius:8px;background:#121214;color:inherit;font:inherit}button{height:42px;margin-top:20px;padding:0 20px;border:0;border-radius:8px;background:#5b4ee0;color:#fff;font:600 15px "Segoe UI",system-ui,sans-serif;cursor:pointer}button:disabled{opacity:.5}a{color:#8fc0ff}:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#state{margin-top:24px;font-weight:600;color:#fff}#state.bad{color:#ff8a86}#state.good{color:#5fcb7d}ul{list-style:none;margin:10px 0 0;padding:0;font-size:14px;color:#b5b6be;max-height:320px;overflow:auto}</style>
+<main><h1>Warcraft Logs samples</h1><p>Paste your API client from <a href="https://forever.warcraftlogs.com/api/clients/" target="_blank" rel="noreferrer">your Warcraft Logs account</a>. It is used while this runs and never saved.</p>
+<form id="f"><label for="i">Client ID</label><input id="i" autocomplete="off" spellcheck="false"><label for="s">Client secret</label><input id="s" type="password" autocomplete="off"><button id="b">Get the samples</button></form>
+<div id="state" role="status"></div><ul id="l"></ul></main>
+<script>
+const $=i=>document.getElementById(i),key="{{KEY}}";let on=false
+const say=(t,c)=>{$("state").textContent=t;$("state").className=c||""}
+async function draw(){if(!on)return;let v;try{v=await(await fetch("/state")).json()}catch{on=false;return say("The sampler was closed.","bad")}
+$("l").replaceChildren(...v.lines.slice().reverse().map(t=>{const e=document.createElement("li");e.textContent=t;return e}));$("b").disabled=v.busy
+if(v.busy)say("Working, "+v.lines.length+" done");else if(v.failed){say(v.failed,"bad");on=false}else if(v.done){on=false;say("Done. Go back to the chat and say so. This program has closed.","good");$("b").disabled=true;fetch("/quit",{method:"POST",headers:{"X-Key":key}})}}
+$("f").onsubmit=async e=>{e.preventDefault();const r=await fetch("/go",{method:"POST",headers:{"X-Key":key},body:JSON.stringify({ID:$("i").value,Secret:$("s").value})});if(!r.ok)return say((await r.text()).trim()+".","bad");$("s").value="";on=true;draw()}
+setInterval(draw,700)
+</script></html>

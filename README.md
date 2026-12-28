@@ -1,18 +1,27 @@
-# Logs, an app for WoW Mobile
+# WoW Mobile: Logs
 
-What you pressed in a boss fight, next to a player who did it better, and what to change. An app for
-[WoW Mobile](https://github.com/boyaloxer/wow-mobile) in WoW Forever, and an addon of its own.
+Warcraft Logs on your phone, for World of Warcraft: Forever. An app for [WoW Mobile](https://github.com/boyaloxer/wow-mobile).
 
-- **What to change:** each fight starts with advice in plain words: a buff that fell off, a cooldown used late or not again, an ability
-  you forgot, a pause. A click shows you the moment.
-- **The timeline:** the fight runs down the phone, your abilities on one side and theirs on the other.
-- **Anyone:** look up other players, see how they do on each boss, and hold their fight against yours.
+- **Rankings**: damage, healing and speed for every boss. This is the first page, with the search on top.
+- **Search** for any player or guild.
+- **Guilds**: where they stand, their logs, and every pull of a boss.
+- **Players**: best and median on each boss, All Stars, and every parse they had.
+- **Fights**: everybody who was there, with their parse, damage, healing and damage taken.
+- **One player in a fight**: damage by ability, buffs and casts.
+- **The timeline**: every cast, what it left running, the buffs and what the boss did, from left to right. Drag it, zoom in,
+  point at a cast to read it, or press **Wide** to see the whole fight on the phone turned sideways.
 
-**It shows made-up sample raids for now.** Real ones will come from Warcraft Logs through the WoW Mobile Phone Charger, with your own key.
+The data is by [Warcraft Logs](https://www.warcraftlogs.com). An addon can't go online, so the WoW Mobile Phone Charger brings it, with
+your own free API key. **That part is still being built.** Pages that aren't on your phone yet have a **Get it** button, which puts them
+on the charger's list.
+
+## Install
+
+Put the folder `WoWMobile_Logs` in `Interface/AddOns`, beside `WoWMobile` (3.0.0-alpha13 or newer).
 
 ## For developers
 
-`Data.lua` describes the file the charger will write, and works the advice out from it; `Logs.lua` is what you see.
-`python3 tools/test.py [folder]` checks it in the phone's simulated game, with `wow-mobile` beside this folder.
+`Data.lua` says what is in the file the app reads (`WoWMobile_LogsData`). `tools/sampler` gets one of everything from the API with your key,
+and `tools/convert.py` turns that into the file. `tools/test.py` runs the checks in the phone's simulated WoW.
 
-Not made or endorsed by Warcraft Logs. GPL-2.0-only.
+GPL-2.0-only. Not affiliated with Warcraft Logs or Blizzard Entertainment.

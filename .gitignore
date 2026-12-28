@@ -1,4 +1,4 @@
-__pycache__/
-*.pyc
+logs-sample/
+WoWMobile_LogsData/
 *.exe
-dist/
+__pycache__/

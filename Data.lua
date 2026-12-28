@@ -1,239 +1,131 @@
--- Data: raids, players and fights, from the file the Phone Charger writes (the addon WoWMobile_LogsData).
--- WoWMobile_LogsData = { v = 2, at = time, me = player key,
---   raids = { { id, name, bosses = { { id, name }, ... } }, ... },
---   abilities = { [id] = { name, icon, cooldown in seconds or nil }, ... },
---   players = { [key] = { name, class = "ROGUE", spec, best = { [boss id] = { best parse, usual parse, kills } } }, ... },
---   fights = { { id, b = boss id, who = player key, t = time, s = seconds, p = parse, v = damage or healing a second, r = report code,
---     casts = "0.4:1752,1.6:5171,..." (seconds into the fight : ability), up = { [ability id] = percent of the fight }, vs = fight id }, ... } }
+-- Data: what Warcraft Logs says, from the file the Phone Charger writes (the addon WoWMobile_LogsData, made by tools/convert.py until then).
+-- WoWMobile_LogsData = { v = 3, at = time, me = character key,
+--   abilities = { [spell id] = { name, icon } }, zones = { { id, name, bosses = { { id, name }, ... } }, ... },
+--   rankings = { ["boss id:dps"|"hps"|"speed"] = { { name, class, spec, v, s = seconds, t, ilvl, g, gid, server, region, code, f, deaths }, ... } },
+--   characters = { ["name@server-region"] = { name, class, spec, server, region, g, gid,
+--     zones = { [zone id] = { best, med, points, most, rank, regionrank, serverrank, bosses = { [boss id] = { best, med, kills, v, fast, points, rank } } } },
+--     bosses = { [boss id] = { { p, t, v, s, ilvl, spec, code, f, g }, ... } } } },
+--   guilds = { [id] = { name, server, region, faction, size, ranks = { [zone id] = { progress, speed, raid = { world, region, server = { number, color } } } },
+--     members = { { name, class, rank }, ... }, reports = { code, ... } } },
+--   reports = { [code] = { title, t, zone, zname, owner, g, gid, fights = { { id, b, name, kill, t, s, left, size }, ... } } },
+--   fights = { ["code:fight"] = { b, name, code, f, kill, t, s, size, g, gid, deaths, players = { { id, name, class, spec, ilvl, p, dmg, heal, taken,
+--     active = { dmg, heal, taken }, ab = { { spell, total }, ... } }, ... } } },
+--   logs = { ["code:fight:player"] = { casts = { { second, spell, target }, ... }, boss = { the same }, damage = { { a, v, uses, n, crit, miss, ticks, up }, ... },
+--     auras = { { a, kind = "buff"|"debuff", own, up, n, on = { { from, to }, ... } }, ... }, dots = { [spell] = { { from, to }, ... } } } } }
 local _, L = ...
-local DAY = 86400
-
----------------------------------------------------------------------------
--- Made up, to try the app: a rogue who raids well, one who could do better, and a friend
----------------------------------------------------------------------------
-local SS, SND, EVI, SHANK, AR = 1, 2, 3, 4, 5
-local function rogue(seed, length, o) -- plays the fight: energy, combo points, and how well someone minds them
-	local function rnd() seed = (seed * 16807) % 2147483647 return seed / 2147483647 end
-	local casts, energy, points, snd, up, shank, free, rush = {}, 100, 0, 0, 0, 0, .3, -99
-	local n = 1
-	for i = 0, length * 10 do
-		local t = i / 10
-		energy = math.min(100, energy + (t - rush < 15 and 2 or 1))
-		if t < snd then up = up + .1 end
-		local hold = false
-		for _, p in ipairs(o.pauses) do if t >= p[1] and t < p[1] + p[2] then hold = true end end
-		if t >= free and not hold then
-			local use
-			if o.rush[n] and t >= o.rush[n] then use, rush, n = AR, t, n + 1
-			elseif points >= 2 and t > snd + o.late and energy >= 25 then use, energy, snd, points = SND, energy - 25, t + (6 + 3 * points) * 1.45, 0
-			elseif points >= 5 and energy >= 35 then use, energy, points = EVI, energy - 35, 0
-			elseif o.shank and t >= shank and energy >= 30 then use, energy, shank, points = SHANK, energy - 30, t + 12, math.min(5, points + 1)
-			elseif energy >= 40 then use, energy, points = SS, energy - 40, math.min(5, points + (rnd() < .25 and 2 or 1)) end
-			if use then
-				casts[#casts + 1] = ("%.1f:%d"):format(t, use)
-				free = t + 1 + rnd() * o.slow
-			end
-		end
-	end
-	return table.concat(casts, ","), { [SND] = math.floor(100 * up / length + .5) }
-end
-
-local function sample()
-	local now = time()
-	local D = { v = 2, at = now - 1500, me = "you", sample = true, fights = {},
-		raids = { { 1, "Barrow Deeps", bosses = { { 11, "Elder Tangleclaw" }, { 12, "Khalith the Dreadspinner" }, { 13, "Amethrax" }, { 14, "Well of Sorrow" } } }, { 2, "Hyjal Summit", bosses = { { 21, "The Wild King" }, { 22, "Time-Lost Battalion" } } }, { 3, "Onyxia", bosses = { { 31, "Onyxia" } } } },
-		abilities = { [SS] = { "Sinister Strike", "Spell_Shadow_RitualOfSacrifice" }, [SND] = { "Slice and Dice", "Ability_Rogue_SliceDice" }, [EVI] = { "Eviscerate", "Ability_Rogue_Eviscerate" }, [SHANK] = { "Shank", "INV_Weapon_ShortBlade_05" }, [AR] = { "Adrenaline Rush", "Spell_Shadow_ShadowWordDominate", 180 } },
-		players = {
-			you = { name = "You", class = "ROGUE", spec = "Combat", best = {} },
-			vessa = { name = "Vessa Quickblade", class = "ROGUE", spec = "Combat", best = {} },
-			torrin = { name = "Torrin Ashdown", class = "ROGUE", spec = "Combat", best = {} },
-			ilyra = { name = "Ilyra Frostmantle", class = "MAGE", spec = "Frost", best = { [11] = { 91, 80, 3 }, [12] = { 88, 71, 3 }, [13] = { 72, 66, 3 } } },
-			odrin = { name = "Odrin Lightward", class = "PALADIN", spec = "Holy", best = { [11] = { 64, 52, 3 }, [12] = { 70, 58, 2 }, [21] = { 49, 49, 1 } } } } }
-	local GOOD = { late = -3.5, slow = .1, shank = true, pauses = {}, rush = { 2, 183 } }
-	local id = 0
-	local function fight(who, boss, ago, s, p, v, o, vs)
-		id = id + 1
-		local f = { id = id, b = boss, who = who, t = now - ago * DAY + boss * 700, s = s, p = p, v = v, r = "sample" .. ago, vs = vs }
-		if o then f.casts, f.up = rogue(boss * 31 + id * 7, s, o) end
-		D.fights[id] = f
-		local b = D.players[who].best
-		local e = b[boss] or { 0, p, 0 }
-		b[boss] = { math.max(e[1], p), p, e[3] + 1 }
-		return id
-	end
-	for _, k in ipairs({ { 11, 41, 688, 214 }, { 12, 22, 601, 262 }, { 13, 48, 702, 231 } }) do fight("you", k[1], 17, k[4], k[2], k[3]) end
-	for _, k in ipairs({ { 11, 58, 761, 197 }, { 12, 31, 640, 251 }, { 13, 66, 798, 214 }, { 14, 52, 731, 240 } }) do fight("you", k[1], 10, k[4], k[2], k[3]) end
-	local top = {}
-	for _, k in ipairs({ { 11, 98, 1102, 176 }, { 12, 97, 1088, 211 }, { 13, 99, 1140, 190 }, { 14, 96, 1051, 209 }, { 21, 97, 1121, 248 }, { 31, 98, 1190, 301 } }) do top[k[1]] = fight("vessa", k[1], 4, k[4], k[2], k[3], GOOD) end
-	fight("torrin", 12, 3, 244, 74, 861, { late = .5, slow = .4, shank = true, pauses = { { 96, 4 } }, rush = { 5, 190 } }, top[12])
-	fight("torrin", 11, 3, 181, 69, 828, { late = .8, slow = .5, shank = true, pauses = {}, rush = { 4 } }, top[11])
-	fight("you", 21, 5, 281, 77, 884, { late = 1, slow = .4, shank = true, pauses = { { 140, 5 } }, rush = { 6, 205 } }, top[21])
-	fight("you", 31, 5, 342, 71, 903, { late = 2, slow = .5, shank = true, pauses = {}, rush = { 30 } }, top[31])
-	fight("you", 11, 3, 181, 84, 902, { late = .3, slow = .3, shank = true, pauses = {}, rush = { 14 } }, top[11])
-	fight("you", 12, 3, 244, 37, 668, { late = 7, slow = .8, pauses = { { 61, 5 }, { 133, 9 }, { 201, 6 } }, rush = { 41 } }, top[12])
-	fight("you", 13, 3, 203, 79, 861, { late = 1.2, slow = .4, shank = true, pauses = { { 88, 6 } }, rush = { 3 } }, top[13])
-	fight("you", 14, 3, 226, 61, 779, { late = 4, slow = .5, shank = true, pauses = { { 150, 7 } }, rush = { 9 } }, top[14])
-	return D
-end
-
----------------------------------------------------------------------------
-local function good(D)
-	if type(D) ~= "table" or D.v ~= 2 then return end
-	for _, k in ipairs({ "raids", "abilities", "players", "fights" }) do if type(D[k]) ~= "table" then return end end
-	for _, r in ipairs(D.raids) do
-		if type(r) ~= "table" or type(r[2]) ~= "string" or type(r.bosses) ~= "table" then return end
-		for _, b in ipairs(r.bosses) do if type(b) ~= "table" or not b[1] or type(b[2]) ~= "string" then return end end
-	end
-	for _, a in pairs(D.abilities) do if type(a) ~= "table" or type(a[1]) ~= "string" then return end end
-	for _, p in pairs(D.players) do if type(p) ~= "table" or type(p.name) ~= "string" or type(p.best) ~= "table" then return end end
-	for _, f in ipairs(D.fights) do
-		if type(f) ~= "table" or not D.players[f.who] then return end
-		for _, k in ipairs({ "t", "s", "p", "v" }) do if type(f[k]) ~= "number" then return end end
-		if f.s <= 0 or f.casts and type(f.casts) ~= "string" then return end
-	end
-	return true
-end
 
 function L.Load()
-	if L.raids then return end
+	if L.D then return L.D end
 	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
 	if load then pcall(load, "WoWMobile_LogsData") end
 	local D = rawget(_G, "WoWMobile_LogsData")
-	if not good(D) then D = sample() end
-	L.SAMPLE, L.at, L.abilities = D.sample, tonumber(D.at) or 0, D.abilities
-	L.raids, L.bosses, L.players, L.fights, L.nights = {}, {}, {}, {}, {}
-	for i, r in ipairs(D.raids) do
-		L.raids[i] = { name = r[2], bosses = {} }
-		for j, b in ipairs(r.bosses) do
-			local boss = { id = b[1], name = b[2], raid = L.raids[i], fights = {} }
-			L.raids[i].bosses[j], L.bosses[b[1]] = boss, boss
-		end
-	end
-	for key, p in pairs(D.players) do
-		p.key, p.me, p.first = key, key == D.me, p.name:match("^%S+")
-		local n, sum = 0, 0
-		for id, b in pairs(p.best) do if L.bosses[id] then n, sum = n + 1, sum + b[1] end end
-		p.count, p.avg = n, n > 0 and sum / n or nil
-		if p.me then L.me = p else L.players[#L.players + 1] = p end
-	end
-	table.sort(L.players, function(a, b) return a.name < b.name end)
-	local ids = {}
-	for _, f in ipairs(D.fights) do
-		f.boss, f.player = L.bosses[f.b], D.players[f.who]
-		if f.boss then
-			f.p = math.max(0, math.min(100, f.p))
-			if f.casts then
-				local list = {}
-				for t, a in f.casts:gmatch("([%d.]+):(%d+)") do
-					t, a = tonumber(t), tonumber(a)
-					if t and D.abilities[a] then list[#list + 1] = { t = t, a = a } end
-				end
-				f.list = #list > 0 and list or nil
-			end
-			f.up = type(f.up) == "table" and f.up or {}
-			if f.id then ids[f.id] = f end
-			L.fights[#L.fights + 1] = f
-		end
-	end
-	table.sort(L.fights, function(a, b) return a.t > b.t end)
-	for _, f in ipairs(L.fights) do
-		f.vs = f.vs and ids[f.vs]
-		f.boss.fights[#f.boss.fights + 1] = f
-		if f.player.me then -- one evening in one raid
-			local n = L.nights[#L.nights]
-			if not n or n.raid ~= f.boss.raid or n.t - f.t > 8 * 3600 then n = { raid = f.boss.raid, t = f.t, fights = {} } L.nights[#L.nights + 1] = n end
-			table.insert(n.fights, 1, f)
-			n.t = f.t
-		end
-	end
-end
-
--- Who to put next to a fight: the one the charger chose, or else the best one that can be compared
-function L.Others(f)
-	local o = {}
-	for _, g in ipairs(f.boss.fights) do if g ~= f and g.list and g.player.class == f.player.class then o[#o + 1] = g end end
-	table.sort(o, function(a, b) return a.p > b.p end)
-	return o
-end
-function L.Versus(f) if f.vs and f.vs.list and f.vs ~= f then return f.vs end return L.Others(f)[1] end
-function L.Mine(boss, class) for _, f in ipairs(boss.fights) do if f.player.me and f.list and f.player.class == class then return f end end end
-
----------------------------------------------------------------------------
--- What to change: one fight held against a better one
----------------------------------------------------------------------------
-local function count(f, a) local n, first, last, gap, from = 0, nil, nil, 0, 0 for _, c in ipairs(f.list) do if c.a == a then n = n + 1 first = first or c.t if last and c.t - last > gap then gap, from = c.t - last, last end last = c.t end end return n, first, gap, from end
-local function pause(f, over) -- the longest time without pressing anything, and all of them over so long
-	local long, at, all, prev = 0, 0, 0, 0
-	for _, c in ipairs(f.list) do
-		local g = c.t - prev
-		if g > long then long, at = g, prev end
-		if over and g > over then all = all + g - over end
-		prev = c.t
-	end
-	return long, at, all
-end
-function L.Clock(s) s = math.floor(s + .5) return ("%d:%02d"):format(s / 60, s % 60) end
-local function times(n) return n == 1 and "once" or n == 2 and "twice" or n .. " times" end
-function L.Name(p) return p.me and "You" or p.first end
-
-function L.Slow(g) return math.max(3, g and pause(g) or 5) + 1.5 end -- a pause longer than the better player ever made is worth a look
-
-function L.Tips(f, g)
-	if f.tips and f.tips.g == g then return f.tips end
-	local tips = { g = g }
-	f.tips = tips
-	if not g or not f.list or not g.list then return tips end
-	local I, they = L.Name(f.player), L.Name(g.player)
-	local function add(w, a, at, title, text) tips[#tips + 1] = { w = w, a = a, at = at, title = title, text = text } end
+	L.real = type(D) == "table" and D.v == 3
+	D = L.real and D or { zones = {} }
+	for _, k in ipairs({ "abilities", "zones", "rankings", "characters", "guilds", "reports", "fights", "logs" }) do if type(D[k]) ~= "table" then D[k] = {} end end
+	L.D, L.at = D, tonumber(D.at) or 0
+	L.zones, L.bosses, L.names = D.zones, {}, {}
+	for _, z in ipairs(D.zones) do for i, b in ipairs(z.bosses or {}) do L.bosses[b[1]] = { id = b[1], name = b[2], zone = z, at = i } end end
+	-- everybody whose name is known, for the search
 	local seen = {}
-	for a, up in pairs(g.up) do
-		local mine = f.up[a] or 0
-		if L.abilities[a] then
-			seen[a] = true
-			if up - mine >= 5 then
-				local _, _, gap, from = count(f, a)
-				local _, _, usual = count(g, a)
-				add((up - mine) * 1.5, a, math.min(f.s, from + math.min(gap, usual)), "Keep " .. L.abilities[a][1] .. " up", ("%s had it %d%% of the fight. %s had it %d%%."):format(I, mine, they, up))
-			end
+	local function add(kind, key, name, class, sub, go)
+		if not name or not key or seen[kind .. key] then return end
+		seen[kind .. key] = true
+		L.names[#L.names + 1] = { kind = kind, name = name, low = name:lower(), class = class, sub = sub, go = go }
+	end
+	for id, g in pairs(D.guilds) do add("guild", tostring(id), g.name, nil, L.Where(g), { "guild", id }) end
+	for k, c in pairs(D.characters) do add("player", k, c.name, c.class, c.g, { "char", k }) end
+	for _, g in pairs(D.guilds) do for _, m in ipairs(g.members or {}) do add("player", L.Key(m[1], g.server, g.region), m[1], m[2], g.name, { "char", L.Key(m[1], g.server, g.region), { name = m[1], class = m[2], server = g.server, region = g.region, g = g.name } }) end end
+	for _, f in pairs(D.fights) do for _, p in ipairs(f.players or {}) do local s, r = L.Home(f) add("player", L.Key(p.name, s, r), p.name, p.class, f.g, { "char", L.Key(p.name, s, r), { name = p.name, class = p.class, spec = p.spec, server = s, region = r, g = f.g } }) end end
+	for key, rows in pairs(D.rankings) do
+		for _, r in ipairs(rows) do
+			if r.name then add("player", L.Key(r.name, r.server, r.region), r.name, r.class, r.g, { "char", L.Key(r.name, r.server, r.region), r }) end
+			if r.gid then add("guild", tostring(r.gid), r.g, nil, L.Where(r), { "guild", r.gid, r }) end
 		end
 	end
-	for a, e in pairs(L.abilities) do
-		local n, first = count(f, a)
-		local m, theirs = count(g, a)
-		if e[3] and e[3] >= 45 then
-			local room = math.floor(math.max(0, f.s - (theirs or 0)) / e[3]) + 1
-			if m > 0 and n == 0 then add(45, a, theirs, "Use " .. e[1], ("%s never used it. %s used it %s."):format(I, they, times(m)))
-			elseif m > 0 and n < room and n / f.s < m / g.s * .95 then add(32, a, math.min(f.s, first + e[3]), "Use " .. e[1] .. " more", ("%s used it %s. There was time for %d."):format(I, times(n), room))
-			elseif m > 0 and first - theirs > 8 then add(18, a, theirs, "Use " .. e[1] .. " sooner", ("%s waited until %s. %s used it at %s."):format(I, L.Clock(first), they, L.Clock(theirs))) end
-		elseif m >= 4 and not seen[a] then
-			local x, y = n / f.s * 60, m / g.s * 60
-			if n == 0 then add(30, a, theirs, "Use " .. e[1], ("%s never used it. %s used it %s."):format(I, they, times(m)))
-			elseif y - x >= .8 and x < y * .8 then add((1 - x / y) * 50, a, nil, "Use " .. e[1] .. " more", ("%s: %.1f a minute. %s: %.1f."):format(I, x, they, y)) end
-		end
-	end
-	local theirs = pause(g)
-	local over = math.max(3, theirs)
-	local long, at, all = pause(f, over)
-	if long >= L.Slow(g) then add(all * 2.2, nil, at, "Don't stop pressing", ("%s did nothing for %d seconds at %s. %s never stopped for more than %d."):format(I, long, L.Clock(at), they, math.ceil(theirs))) end
-	table.sort(tips, function(a, b) if a.w ~= b.w then return a.w > b.w end return a.title < b.title end)
-	while #tips > 4 do table.remove(tips) end
-	return tips
+	table.sort(L.names, function(a, b) return a.low < b.low end)
+	return D
 end
--- every ability either of them used, the most used first: { ability, a minute, a minute }
-function L.Side(f, g)
-	local l = {}
-	for a in pairs(L.abilities) do
-		local n, m = count(f, a), g and g.list and count(g, a) or 0
-		if n + m > 0 then l[#l + 1] = { a = a, n = n / f.s * 60, m = g and m / g.s * 60, nn = n, mm = m } end
+function L.Key(name, server, region) return ("%s@%s-%s"):format(name or "?", server or "?", region or "?"):lower() end
+function L.Where(x) return x.server and ("%s %s"):format(x.region or "", x.server) or "" end
+function L.Home(f) local g = f.gid and L.D.guilds[f.gid] return g and g.server, g and g.region end
+
+function L.Find(text)
+	local want, first, rest = strtrim(text):lower(), {}, {}
+	if want == "" then return first end
+	for _, n in ipairs(L.names) do
+		local at = n.low:find(want, 1, true)
+		if at then table.insert(at == 1 and first or rest, n) end
 	end
-	table.sort(l, function(x, y) return math.max(x.n, x.m or 0) > math.max(y.n, y.m or 0) end)
+	for _, n in ipairs(rest) do first[#first + 1] = n end
+	return first
+end
+
+-- What the phone would like to have. The charger reads this from the saved settings.
+function L.Ask(app, kind, key, label)
+	local q = app.db.ask or {}
+	app.db.ask = q
+	for _, e in ipairs(q) do if e.kind == kind and e.key == key then e.at = time() return end end
+	q[#q + 1] = { kind = kind, key = key, label = label, at = time() }
+	while #q > 20 do table.remove(q, 1) end
+end
+function L.Asked(app, kind, key) for _, e in ipairs(app.db.ask or {}) do if e.kind == kind and e.key == key then return true end end end
+
+-- A guild's kills of one boss, the newest first
+function L.GuildKills(g, boss)
+	local l = {}
+	for _, code in ipairs(g.reports or {}) do
+		local r = L.D.reports[code]
+		for _, f in ipairs(r and r.fights or {}) do if f.b == boss then l[#l + 1] = { r = r, code = code, fight = f } end end
+	end
+	table.sort(l, function(a, b) return a.fight.t > b.fight.t end)
 	return l
 end
 
-function L.Day(t) return date("%a, %b ", t) .. tonumber(date("%d", t)) end
+function L.Clock(s, tenths) if tenths then return ("%d:%04.1f"):format(s / 60, s % 60) end s = math.floor(s + .5) return ("%d:%02d"):format(s / 60, s % 60) end
+function L.Num(v) return BreakUpLargeNumbers(math.floor(v + .5)) end
+function L.Short(v) if v >= 1e6 then return ("%.2fm"):format(v / 1e6) elseif v >= 1e4 then return ("%.1fk"):format(v / 1e3) end return L.Num(v) end
+function L.Day(t) return date("%b ", t) .. tonumber(date("%d", t)) end
 function L.Ago(t)
 	local h = (time() - t) / 3600
 	if h < 1 then return "less than an hour ago" elseif h < 2 then return "an hour ago" elseif h < 48 then return ("%d hours ago"):format(h) end
 	return ("%d days ago"):format(h / 24)
 end
-function L.Note() return L.SAMPLE and "These raids and players are made up, to try the app." or "Data by Warcraft Logs, " .. L.Ago(L.at) .. "." end
+function L.Note() return L.real and "Data by Warcraft Logs, " .. L.Ago(L.at) .. "." or "" end
+function L.Ability(a) local e = L.D.abilities[a] return e and e[1] or a == "all" and "Boss" or "Spell " .. a, e and e[2] or a == "all" and "INV_Misc_Bone_HumanSkull_01" or nil end
+-- Inter, the phone's font, has no Korean or Chinese letters. The game has fonts that do.
+function L.Say(t, text)
+	text = text or ""
+	local far = text:match("[\227-\237]")
+	if far or t.near then
+		local font, size = t:GetFont()
+		t.near = t.near or font
+		t:SetFont(not far and t.near or far:byte() >= 234 and "Fonts\\2002.TTF" or "Fonts\\ARKai_T.ttf", size, "")
+	end
+	t:SetText(text)
+end
+
+-- The rows of a timeline: what the boss cast, what the player pressed with what it left running, and the other auras
+function L.Rows(log, what)
+	local out, by = {}, {}
+	local function row(group, a) local k = group .. (L.Ability(a)) if not by[k] then by[k] = { group = group, a = a, casts = {}, on = {} } out[#out + 1] = by[k] end return by[k] end
+	if what ~= "buffs" then
+		for _, c in ipairs(log.boss or {}) do table.insert(row("boss", "all").casts, c) end
+		for _, c in ipairs(log.casts or {}) do table.insert(row("cast", c[2]).casts, c) end
+		for a, on in pairs(log.dots or {}) do local r = by["cast" .. (L.Ability(a))] if r then r.on = on end end
+	end
+	local name = {} -- a cast and the buff of the same name share a row
+	for _, r in ipairs(out) do if r.group == "cast" then name[L.Ability(r.a)] = r end end
+	for _, u in ipairs(log.auras or {}) do
+		local r = u.kind == "buff" and name[L.Ability(u.a)]
+		if r and #r.on == 0 then r.on = u.on
+		elseif not r and (what == "buffs" or u.up < 97) then local n = row(u.kind == "debuff" and "debuff" or u.own and "own" or "buff", u.a) for _, b in ipairs(u.on) do n.on[#n.on + 1] = b end end
+	end
+	local order = { boss = 1, cast = 2, own = 3, buff = 4, debuff = 5 }
+	for i, r in ipairs(out) do r.i = i end
+	table.sort(out, function(x, y)
+		if x.group ~= y.group then return order[x.group] < order[y.group] end
+		if (x.group == "cast" or x.group == "boss") and #x.casts ~= #y.casts then return #x.casts > #y.casts end
+		return x.i < y.i
+	end)
+	return out
+end
