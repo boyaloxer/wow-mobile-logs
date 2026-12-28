@@ -1,5 +1,5 @@
 -- Data: what Warcraft Logs says, from the file the Phone Charger writes (the addon WoWMobile_LogsData, made by tools/convert.py until then).
--- WoWMobile_LogsData = { v = 3, at = time, me = character key,
+-- WoWMobile_LogsData = { v = 3, at = time, me = character key, done = { ["kind:key"] = { time, why there is nothing or false } },
 --   abilities = { [spell id] = { name, icon } }, zones = { { id, name, bosses = { { id, name }, ... } }, ... },
 --   rankings = { ["boss id:dps"|"hps"|"speed"] = { { name, class, spec, v, s = seconds, t, ilvl, g, gid, server, region, code, f, deaths }, ... } },
 --   characters = { ["name@server-region"] = { name, class, spec, server, region, g, gid,
@@ -21,8 +21,13 @@ function L.Load()
 	local D = rawget(_G, "WoWMobile_LogsData")
 	L.real = type(D) == "table" and D.v == 3
 	D = L.real and D or { zones = {} }
-	for _, k in ipairs({ "abilities", "zones", "rankings", "characters", "guilds", "reports", "fights", "logs" }) do if type(D[k]) ~= "table" then D[k] = {} end end
+	for _, k in ipairs({ "abilities", "zones", "rankings", "characters", "guilds", "reports", "fights", "logs", "done" }) do if type(D[k]) ~= "table" then D[k] = {} end end
 	L.D, L.at = D, tonumber(D.at) or 0
+	L.Index()
+	return D
+end
+function L.Index()
+	local D = L.D
 	L.zones, L.bosses, L.names = D.zones, {}, {}
 	for _, z in ipairs(D.zones) do for i, b in ipairs(z.bosses or {}) do L.bosses[b[1]] = { id = b[1], name = b[2], zone = z, at = i } end end
 	-- everybody whose name is known, for the search
@@ -43,10 +48,9 @@ function L.Load()
 		end
 	end
 	table.sort(L.names, function(a, b) return a.low < b.low end)
-	return D
 end
 function L.Key(name, server, region) return ("%s@%s-%s"):format(name or "?", server or "?", region or "?"):lower() end
-function L.Where(x) return x.server and ("%s %s"):format(x.region or "", x.server) or "" end
+function L.Where(x) return x.server and ("%s %s"):format((x.region or ""):upper(), x.server) or "" end
 function L.Home(f) local g = f.gid and L.D.guilds[f.gid] return g and g.server, g and g.region end
 
 function L.Find(text)
@@ -60,15 +64,38 @@ function L.Find(text)
 	return first
 end
 
--- What the phone would like to have. The charger reads this from the saved settings.
-function L.Ask(app, kind, key, label)
-	local q = app.db.ask or {}
-	app.db.ask = q
-	for _, e in ipairs(q) do if e.kind == kind and e.key == key then e.at = time() return end end
-	q[#q + 1] = { kind = kind, key = key, label = label, at = time() }
-	while #q > 20 do table.remove(q, 1) end
+-- What the phone would like to have. It goes to the charger with the saved settings, so with a /reload. The charger writes the answers
+-- into WoWMobile_LogsData, and what is new also into WoWMobile_LogsNew: that one isn't loaded yet, so it can be without another /reload.
+L.born, L.unsent = time(), {} -- (what was asked since the last /reload)
+local function open(e) local d = L.D and L.D.done[e.kind .. ":" .. e.key] return not d or (tonumber(d[1]) or 0) < e.at end
+function L.Waiting(app)
+	local l = {}
+	for _, e in ipairs(app.db.ask or {}) do if type(e) == "table" and e.kind and e.key and e.at and open(e) then l[#l + 1] = e end end
+	return l
 end
-function L.Asked(app, kind, key) for _, e in ipairs(app.db.ask or {}) do if e.kind == kind and e.key == key then return true end end end
+function L.Ask(app, kind, key, label, who)
+	local q = L.Waiting(app)
+	app.db.ask = q
+	for _, e in ipairs(q) do if e.kind == kind and e.key == key then return end end
+	local e = { kind = kind, key = key, label = label, who = who, at = time() }
+	q[#q + 1], L.unsent[e] = e, true
+	while #q > 30 do table.remove(q, 1) end
+end
+function L.Asked(app, kind, key) for _, e in ipairs(L.Waiting(app)) do if e.kind == kind and e.key == key then return true end end end
+function L.None(kind, key) local d = L.D.done[kind .. ":" .. key] return d and d[2] or nil end -- why there is nothing
+function L.New(app) -- loads what came in since. True when it was something.
+	L.tried = true
+	local load = C_AddOns and C_AddOns.LoadAddOn or LoadAddOn
+	if load then pcall(load, "WoWMobile_LogsNew") end
+	local N = rawget(_G, "WoWMobile_LogsNew")
+	app.db.tried = time()
+	if type(N) ~= "table" or N.v ~= 3 or (tonumber(N.at) or 0) <= L.at then return false end
+	for _, k in ipairs({ "abilities", "rankings", "characters", "guilds", "reports", "fights", "logs", "done" }) do for id, v in pairs(type(N[k]) == "table" and N[k] or {}) do L.D[k][id] = v end end
+	if type(N.zones) == "table" and #N.zones > 0 then L.D.zones = N.zones end
+	L.D.me, L.at, L.real = N.me or L.D.me, tonumber(N.at), true
+	L.Index()
+	return true
+end
 
 -- A guild's kills of one boss, the newest first
 function L.GuildKills(g, boss)

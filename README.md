@@ -11,13 +11,14 @@ Warcraft Logs on your phone, for World of Warcraft: Forever. An app for [WoW Mob
 - **The timeline**: every cast, what it left running, the buffs and what the boss did, from left to right. Drag it, zoom in,
   point at a cast to read it, or press **Wide** to see the whole fight on the phone turned sideways.
 
-The data is by [Warcraft Logs](https://www.warcraftlogs.com). An addon can't go online, so the WoW Mobile Phone Charger brings it, with
-your own free API key. **That part is still being built.** Pages that aren't on your phone yet have a **Get it** button, which puts them
-on the charger's list.
+The data is by [Warcraft Logs](https://www.warcraftlogs.com). An addon can't go online, so the
+[WoW Mobile Phone Charger](https://github.com/boyaloxer/wow-mobile-market/tree/main/charger) brings it, with your own free API key. Your own
+page and the rankings come by themselves. For anything else press **Get it**, then **Check**: that reloads the screen, the charger gets
+it, and a few seconds later it is on your phone.
 
 ## Install
 
-Put the folder `WoWMobile_Logs` in `Interface/AddOns`, beside `WoWMobile` (3.0.0-alpha13 or newer).
+Put the folder `WoWMobile_Logs` in `Interface/AddOns`, beside `WoWMobile` (3.0.0-alpha14 or newer).
 
 ## For developers
 

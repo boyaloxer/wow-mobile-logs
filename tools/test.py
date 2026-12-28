@@ -65,6 +65,21 @@ s.do("A:Open('player',{'R:11',2}) SIM.go(.6) SIM.press('Damage') SIM.go(.2)"); c
 s.do("A:Open('fight',{code='A',f=1,name='Big Boss'}) SIM.go(.6)"); check(s, "so can a fight", "SIM.find('Get it')"); s.do("A:Open('char',{'x@y-z',{name='Xe',class='Odd'}}) SIM.go(.6) A:Open('parses',{'x@y-z',201,{name='Xe'}}) SIM.go(.6) A:Open('guild',{77,{g='Far'}}) SIM.go(.6) A:Open('report',{'nope'}) SIM.go(.6)"); check(s, "nothing breaks on what isn't here")
 s.do("SIM.press('You') SIM.go(.6)"); check(s, "you", "SIM.find('88.5')"); s.do("SIM.press('Your guild') SIM.go(.6)"); check(s, "your guild", "SIM.find('3,010')")
 s.do("P.Set('theme','light') SIM.go(.2) A:Open('fight',{code='R',f=11}) SIM.go(.8)"); check(s, "in the light theme"); shot(s, "a-light")
+# asking the charger: Check, the /reload, and what came in by then
+SER = "(function() local function w(v) local t=type(v) if t=='table' then local o={} for k,x in pairs(v) do o[#o+1]='['..w(k)..']='..w(x) end return '{'..table.concat(o,',')..'}' elseif t=='string' then return ('%q'):format(v) else return tostring(v) end end return w(WoWMobileDB) end)()"
+LOAD = "LOADS={} C_AddOns={LoadAddOn=function(n) LOADS[n]=(LOADS[n] or 0)+1 if n=='WoWMobile_LogsNew' and NEW then WoWMobile_LogsNew=NEW() end return true end} "
+def again(s, extra=""): # after a /reload: the saved settings, and nothing else
+    db = s.lua.eval(SER); s = Sim(saved=f"WoWMobileDB={db} " + LOAD + DATA + extra, addons=AD); s.do("SIM.go(3) A=P.apps.logs L=A.logs"); return s
+s = Sim(saved=ON % "" + LOAD + DATA, addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs L=A.logs A:Open('fight',{code='B',f=2,name='Big Boss',who='Ana Bell'}) SIM.go(.6) SIM.press('Get it') SIM.go(.2)")
+check(s, "Get it puts it on the list, with whom it was opened for", "A.db.ask[1].key=='B:2' and A.db.ask[1].who=='Ana Bell' and SIM.find('1 thing to get. Check reloads the screen.') and not SIM.find('Get it')"); shot(s, "b-asked")
+s.do("SIM.combat=true SIM.press('Check')"); check(s, "not in a fight", "not SIM.reloaded"); s.do("SIM.combat=false SIM.press('Check')"); check(s, "Check reloads", "SIM.reloaded and A.db.back.n=='fight'")
+NEW = "NEW=function() return {v=3,at=time()+60,done={['fight:B:2']={time()+60,false}},fights={['B:2']={b=201,name='Big Boss',code='B',f=2,kill=true,t=time(),s=180,players={{id=1,name='Ana Bell',class='Rogue',p=30,dmg=1800}}}},abilities={}} end "
+s = again(s, NEW); check(s, "and the phone is back on that page, waiting", "P.Phone.IsShown() and A:CurrentScreen()=='fight' and SIM.find('Getting 1 thing...') and not SIM.find('Check')")
+s.do("L.born=L.born-30 SIM.go(2)"); check(s, "it comes in by itself, without another /reload", "LOADS.WoWMobile_LogsNew==1 and SIM.find('Ana Bell') and not SIM.find('Get it') and #L.Waiting(A)==0 and not SIM.reloaded")
+s.do("A:Open('main') SIM.go(.5) " + BOX + "box:SetText('nobody') SIM.go(.2) SIM.press('Get it') SIM.press('Check')"); s = again(s); check(s, "a search is still there too", "A:CurrentScreen()=='main' and A.screens.main.body.box:GetText()=='nobody'")
+s.do("L.born=L.born-30 SIM.go(2)"); check(s, "nothing came", "SIM.find('Nothing yet. Is the Phone Charger open?')"); s.do("SIM.press('Check')"); check(s, "then Check is a /reload", "SIM.reloaded")
+s = again(s, "local k k=next({}) WoWMobile_LogsData.done={['guild:nobody']={time()+5,'Nothing public on Warcraft Logs'},['player:nobody']={time()+5,'Nothing public on Warcraft Logs'}} "); check(s, "nobody by that name", "SIM.find('Nothing public on Warcraft Logs.') and SIM.find('Try again') and #L.Waiting(A)==0")
+s = Sim(saved=ON % ",apps={logs={tried=time(),back={n='main',at=time()},ask={{kind='guild',key='oak',label='x',at=time()-60}}}}" + LOAD + DATA + "WoWMobile_LogsData.done={['guild:oak']={time()-30,false}} ", addons=AD); s.do("SIM.go(3)"); check(s, "a game that reads the small file only once is found out: from then on Check always reloads", "P.apps.logs.db.old==true")
 for what, x in (("an older file is left alone", "WoWMobile_LogsData={v=2,fights={}} "), ("and an empty one", "WoWMobile_LogsData={v=3} "), ("and one that isn't a table", "WoWMobile_LogsData=5 ")):
     s = Sim(saved=ON % "" + x, addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) SIM.press('You') SIM.go(.6) SIM.press('Your guild') SIM.go(.6)"); check(s, what)
 if CUT: print("cut off:", sorted(CUT))

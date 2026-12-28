@@ -3,7 +3,7 @@ local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local W, X = 340, 10
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .3, .1, .2 }, version = "0.3", author = "WoW Mobile", start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .3, .1, .2 }, version = "0.4", author = "WoW Mobile", start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -93,6 +93,71 @@ local function list(s, make, draw, most)
 	end
 	return l
 end
+-- What the phone waits for, and the button that gets it. An addon can't go online: a /reload hands the list to the Phone Charger.
+local function fresh() -- draws the page that is open again
+	local n = app:CurrentScreen()
+	local p = n and app.screens[n]
+	if p and p.def.onShow then p.def.onShow(p.body) end
+end
+local function ready() return L.born + 4 + 3 * #L.Waiting(app) end -- when the charger should be done
+local function check()
+	local l, unsent = L.Waiting(app), false
+	for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
+	if #l == 0 then return end
+	if not unsent and not L.tried and not app.db.old then
+		if time() < ready() then return end
+		L.New(app)
+		return fresh()
+	end
+	if InCombatLockdown() then return end
+	local n = app:CurrentScreen()
+	local p = n and app.screens[n]
+	app.db.back = { n = n, arg = p and p.body.arg, q = n == "main" and p and p.body.box:GetText() or nil, at = time() }
+	if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+end
+app.Check = check
+local function waitbar(s)
+	local f = CreateFrame("Frame", nil, s.body)
+	f:SetSize(W, 50)
+	UI.Box(f, 14, "raised")
+	f.text = UI.Text(f, "", { size = 13, weight = "medium", width = W - 124, lines = 2 })
+	f.text:SetPoint("LEFT", f, "LEFT", 14, 0)
+	f.go = UI.Button(f, { text = "Check", width = 86, height = 34, onClick = check })
+	f.go:SetPoint("RIGHT", f, "RIGHT", -8, 0)
+	function f:Refresh()
+		local l, unsent = L.Waiting(app), false
+		for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
+		local n = #l == 1 and "1 thing" or #l .. " things"
+		local wait = not unsent and not L.tried and not app.db.old and time() < ready()
+		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Phone Charger open?" or n .. " on the way.")
+		f.go:SetShown(not wait)
+		f:SetShown(#l > 0)
+	end
+	f:Hide()
+	return s:Add(f, 2, X)
+end
+app.onInit = function()
+	if type(app.db.ask) ~= "table" then app.db.ask = {} end
+	local back = app.db.back
+	app.db.back = nil
+	if type(back) == "table" and back.n and app.defs[back.n] and time() - (back.at or 0) < 120 then -- after Check: the page it was on
+		C_Timer.After(.5, function() app:Open(back.n, back.arg) local m = back.q and back.q ~= "" and app.screens.main if m then m.body.box:SetText(back.q) end end)
+		C_Timer.After(1, function()
+			L.Load()
+			-- the newest file had it when it was loaded, and still it wasn't there: this game reads such files only once
+			if app.db.tried and not app.db.old then for _, e in ipairs(app.db.ask) do local d = L.D.done[e.kind .. ":" .. e.key] if d and d[1] >= e.at and d[1] + 3 < app.db.tried then app.db.old = true end end end
+			app.db.tried = nil
+			local function look() -- the charger is quick: what it got shows by itself
+				if #L.Waiting(app) == 0 or L.tried or app.db.old then return fresh() end
+				if time() < ready() then return C_Timer.After(1, look) end
+				L.New(app)
+				fresh()
+			end
+			look()
+		end)
+	end
+end
+
 -- a page that isn't here yet: the phone asks the charger for it
 local function missing(s)
 	local f = CreateFrame("Frame", nil, s.body)
@@ -102,13 +167,15 @@ local function missing(s)
 	t:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
 	local d = UI.Text(f, "", { size = 12, color = "sub", width = W - 32, lines = 3 })
 	d:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -6)
-	local b = UI.Button(f, { text = "Get it", width = 110, onClick = function() L.Ask(app, f.kind, f.key, f.label) f:Set(f.kind, f.key, f.label) end })
+	local b = UI.Button(f, { text = "Get it", width = 110, onClick = function() L.Ask(app, f.kind, f.key, f.label, f.who) f:Set(f.kind, f.key, f.label, f.who) if s.bar then s.bar:Refresh() s:Layout() end end })
 	b:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
-	function f:Set(kind, key, label)
-		self.kind, self.key, self.label = kind, key, label
-		local asked = L.Asked(app, kind, key)
+	function f:Set(kind, key, label, who)
+		key = tostring(key)
+		self.kind, self.key, self.label, self.who = kind, key, label, who
+		local asked, none = L.Asked(app, kind, key), L.None(kind, key)
 		t:SetText(label)
-		d:SetText(asked and "It's on the list. The Phone Charger gets it after your next /reload." or "Not on your phone yet.")
+		d:SetText(asked and "On the list. Add more, or press Check above." or none and none .. "." or "Not on your phone yet.")
+		b:SetText(none and "Try again" or "Get it")
 		b:SetShown(not asked)
 		self:Show()
 		s:Layout()
@@ -121,18 +188,20 @@ local function screen(name, title, build, draw) -- every page: a scroll, what is
 		L.Load()
 		local s = UI.Scroll(body)
 		body.scroll = s
+		s.bar = waitbar(s)
 		build(body, s)
 		body.note = s:Paragraph("")
 	end, onShow = function(body, arg)
 		if arg ~= nil then body.arg = arg body.fresh = true end
 		draw(body, body.arg, arg ~= nil)
+		body.scroll.bar:Refresh()
 		body.note:SetText(L.Note())
 		body.scroll:Layout()
 		if arg ~= nil then body.scroll:ScrollTo(0, true) end
 	end })
 end
 local function go(where) app:Open(where[1], { where[2], where[3] }) end
-local function openFight(code, f, name) app:Open("fight", { code = code, f = f, name = name }) end
+local function openFight(code, f, name, who) app:Open("fight", { code = code, f = f, name = name, who = who }) end
 
 ---------------------------------------------------------------------------
 -- Rankings, with the search on top
@@ -145,6 +214,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 	area:SetSize(body:GetWidth(), body:GetHeight() - 54)
 	local s = UI.Scroll(area)
 	body.scroll = s
+	s.bar = waitbar(s)
 	-- what the search finds
 	local found = list(s, function(p)
 		local r = line(p, 46, { { 14, 240, "LEFT", 14, nil, "medium", 8 }, { 14, 240, "LEFT", 12, "sub", nil, -10 }, { 256, 70, "RIGHT", 12, "sub" } })
@@ -227,6 +297,7 @@ app:AddScreen("main", { title = "Logs", build = function(body)
 		cols.t[4]:SetText(m == "speed" and "" or "Time")
 		ranks:Set(not searching and rows or {})
 		if b and not rows and not searching then none:Set("rankings", b[1] .. ":" .. m, b[2] .. (m == "dps" and ", damage" or m == "hps" and ", healing" or ", speed")) end
+		s.bar:Refresh()
 		note:SetText(L.real and L.Note() or "Nothing from Warcraft Logs yet. The WoW Mobile Phone Charger brings it, with your own API key.")
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
@@ -381,7 +452,7 @@ screen("parses", "", function(body, s)
 		r[1]:SetText(L.Day(e.t))
 		parse(r[2], e.p)
 		r[3]:SetText(L.Num(e.v)) r[4]:SetText(L.Clock(e.s)) r[5]:SetText(e.ilvl and ("%d"):format(e.ilvl) or "")
-		r.go = function() openFight(e.code, e.f, body.boss) end
+		r.go = function() openFight(e.code, e.f, body.boss, body.whose) end
 	end)
 	body.miss = missing(s)
 end, function(body, arg)
@@ -395,6 +466,7 @@ end, function(body, arg)
 	body.boss = b and b.name
 	body:SetTitle(b and b.name or "")
 	local who = c or arg[3] or {}
+	body.whose = who.name
 	class(body.name, who.class, who.name or "")
 	body.sum:SetShown(e ~= nil)
 	if e then parse(body.sum[1], e.best) parse(body.sum[2], e.med) body.sum[3]:SetText(e.kills) body.sum[4]:SetText(L.Clock(e.fast)) end
@@ -491,7 +563,7 @@ local function guild(name, mine)
 		body.seg:SetShown(g ~= nil)
 		body.Part()
 		body.miss:Hide()
-		if not g and gid then body.miss:Set("guild", gid, who and who.g or "This guild") end
+		if not g and gid then body.miss:Set("guild", gid, who and (who.g or who.name) or "This guild") end
 	end)
 end
 guild("guild")
@@ -584,7 +656,7 @@ end, function(body, arg)
 	if f then body.low:SetText(("%s in %s, %s%s, %s"):format(f.kill and "Kill" or "Wipe", L.Clock(f.s), L.Day(f.t), f.g and ", " .. f.g or "", (f.deaths or 0) == 0 and "no deaths" or f.deaths .. (f.deaths == 1 and " death" or " deaths"))) end
 	body.Rows()
 	body.miss:Hide()
-	if not f then body.miss:Set("fight", key, arg.name or "This fight") end
+	if not f then body.miss:Set("fight", key, arg.name or "This fight", arg.who) end
 end)
 
 ---------------------------------------------------------------------------
@@ -756,9 +828,12 @@ app:AddScreen("timeline", { title = "Timeline", build = function(body)
 	area:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -60)
 	area:SetSize(body:GetWidth(), 200)
 	local s = UI.Scroll(area)
-	body.area, body.miss = area, missing(s)
+	s.bar = waitbar(s)
+	body.area, body.bar2, body.miss = area, s.bar, missing(s)
 end, onShow = function(body, arg)
+	arg = arg or body.arg
 	if not arg then return end
+	body.arg = arg
 	local f = L.D.fights[arg[1]]
 	body.key, body.pid, body.f, body.who = arg[1], arg[2], f, nil
 	for _, p in ipairs(f and f.players or {}) do if p.id == arg[2] then body.who = p end end
@@ -766,5 +841,6 @@ end, onShow = function(body, arg)
 	if body.who then about(body, f, body.who) end
 	local on = body.log ~= nil
 	body.bar:SetShown(on) body.t:SetShown(on) body.area:SetShown(not on)
+	body.bar2:Refresh()
 	if on then body.t:Set(body.log, f.s, body.what or nil) else body.miss:Set("log", arg[1] .. ":" .. tostring(arg[2]), "The timeline of " .. (body.who and body.who.name or "this player")) end
 end })
