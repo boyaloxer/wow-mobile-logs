@@ -3,7 +3,7 @@ local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local W, X = 340, 10
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .3, .1, .2 }, version = "0.5", author = "WoW Mobile", start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.6", author = "WoW Mobile", start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
