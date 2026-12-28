@@ -3,7 +3,7 @@ local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local W, X = 340, 10
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.6", author = "WoW Mobile", start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.7", author = "WoW Mobile", start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -99,7 +99,7 @@ local function fresh() -- draws the page that is open again
 	local p = n and app.screens[n]
 	if p and p.def.onShow then p.def.onShow(p.body) end
 end
-local function due() return 2 + 2 * #L.Waiting(app) end -- how long the charger should need
+local function due() local s = 2 for _, e in ipairs(L.Waiting(app)) do s = s + (e.kind == "guild" and 8 or 2) end return s end -- how long the charger should need
 local function ready() return GetTime() - L.start >= due() end
 local function check()
 	local l, unsent = L.Waiting(app), false
