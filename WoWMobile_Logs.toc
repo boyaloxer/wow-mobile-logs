@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: WoW Mobile: Logs
+## Notes: How your raids went, on your phone: your parses, what is getting better and what to work on. Made-up sample raids for now.
+## Version: 0.1
+## X-License: GPL-2.0-only
+## Dependencies: WoWMobile
+## IconTexture: Interface\AddOns\WoWMobile_Logs\icon
+
+Data.lua
+Logs.lua
