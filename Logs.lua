@@ -13,7 +13,7 @@ local function fit(c)
 	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", color = { .659, .251, .176 }, version = "0.10", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", color = { .659, .251, .176 }, version = "0.11", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -36,7 +36,7 @@ local function parse(t, p, text) -- a percentage in the color raiders know
 end
 local function class(t, c, text)
 	local k = CLASS[c]
-	UI.Paint(t, "SetTextColor", k and (light() and { k[1] * .55, k[2] * .55, k[3] * .55 } or k) or "text")
+	UI.Paint(t, "SetTextColor", k and (light() and { k[1] * .42, k[2] * .42, k[3] * .42 } or k) or "text")
 	if text then L.Say(t, text) end
 end
 local function specIcon(t, c, s)
@@ -135,7 +135,7 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 	f:SetPoint("BOTTOM", body, "BOTTOM", 0, 8)
 	f:SetFrameLevel(body:GetFrameLevel() + 14)
 	f:EnableMouse(true)
-	UI.Box(f, 14, "raised")
+	UI.Box(f, 14, "sheet")
 	f.text = UI.Text(f, "", { size = 13, weight = "medium", width = W - 124, lines = 2 })
 	f.text:SetPoint("LEFT", f, "LEFT", 14, 0)
 	f.go = UI.Button(f, { text = "Check", width = 86, height = 34, onClick = check })
@@ -673,7 +673,7 @@ local function pulls(name, title, columns, make)
 			r[1]:SetText(e.label)
 			r[2]:SetText(L.Clock(e.f.s))
 			r[3]:SetText(e.f.kill and "Kill" or e.f.left and ("%d%% left"):format(math.ceil(e.f.left)) or "Wipe")
-			UI.Paint(r[3], "SetTextColor", e.f.kill and "good" or "danger")
+			UI.Paint(r[3], "SetTextColor", e.f.kill and "up" or "down")
 			r.go = function() openFight(e.code, e.f.id, e.f.name) end
 		end)
 		body.miss = missing(s)
