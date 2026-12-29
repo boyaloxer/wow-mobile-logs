@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Logs: Warcraft Logs on the phone. Rankings and search, then a guild or a player, their parses, a fight, one player in it, and the timeline.
 local _, L = ...
 local UI = WoWMobile.UI

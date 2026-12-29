@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Timeline: a fight from left to right. One row for each ability: a picture where it was pressed, a bar for as long as it lasted.
 -- The boss's own casts are on top. Drag it, turn the wheel to go along, + and - to see more or less at once. Point at it to read it.
 local _, L = ...

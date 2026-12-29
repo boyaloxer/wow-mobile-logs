@@ -37,4 +37,11 @@ The "V1 client key" in your Warcraft Logs profile is an older kind and doesn't w
 `python3 tools/test.py` runs the app in a simulated game. It needs [wow-mobile](https://github.com/boyaloxer/wow-mobile) in the folder beside this one.
 `Data.lua` describes the file the app reads.
 
-[GPL-2.0-only](LICENSE). Data by [Warcraft Logs](https://www.warcraftlogs.com). Not affiliated with Warcraft Logs or Blizzard Entertainment.
+## License
+
+Copyright (C) 2026 boyaloxer. Free software under the [GPL-2.0-only](LICENSE).
+
+Forks are welcome. The license asks you to keep the copyright notices, say what you changed, and share your version's source under the same license.
+Please also link back here and give your version a name and an icon of its own, so nobody mistakes it for this one.
+
+Data by [Warcraft Logs](https://www.warcraftlogs.com). Not affiliated with Warcraft Logs or Blizzard Entertainment.

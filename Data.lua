@@ -1,3 +1,5 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
 -- Data: what Warcraft Logs says, from the file the Charging Dock writes (the addon WoWMobile_LogsData).
 -- WoWMobile_LogsData = { v = 3, at = time, me = character key, done = { ["kind:key"] = { time, why there is nothing or false } },
 --   abilities = { [spell id] = { name, icon } }, zones = { { id, name, bosses = { { id, name }, ... } }, ... },
