@@ -92,6 +92,22 @@ s.do("A:Open('main') SIM.go(.5) " + BOX + "box:SetText('nobody') SIM.go(.2) SIM.
 s.do("L.start=L.start-30 SIM.go(2)"); check(s, "nothing came", "SIM.find('Nothing yet. Is the Charging Dock open?')"); s.do("SIM.press('Check')"); check(s, "then Check is a /reload", "SIM.reloaded")
 s = again(s, "local k k=next({}) WoWMobile_LogsData.done={['guild:nobody']={time()+5,'Nothing public on Warcraft Logs'},['player:nobody']={time()+5,'Nothing public on Warcraft Logs'}} "); check(s, "nobody by that name", "SIM.find('Nothing public on Warcraft Logs.') and SIM.find('Try again') and #L.Waiting(A)==0")
 s = Sim(saved=ON % ",apps={logs={tried=time(),back={n='main',at=time()},ask={{kind='guild',key='oak',label='x',at=time()-60}}}}" + LOAD + DATA + "WoWMobile_LogsData.done={['guild:oak']={time()-30,false}} ", addons=AD); s.do("SIM.go(3)"); check(s, "a game that reads the small file only once is found out: from then on Check always reloads", "P.apps.logs.db.old==true")
+# Update: on the pages that go stale
+GO = "SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs L=A.logs "
+UP = "(function() local n=A:CurrentScreen() local b=A.screens[n].body.up return b and b:IsShown() end)()"
+TIMES = "WoWMobile_LogsData.times={['characters:ana bell@pvp-us']=time()-7200} "
+u = Sim(saved=ON % "" + LOAD + DATA + TIMES, addons=AD); u.do(GO); check(u, "the rankings can be updated", UP); shot(u, "c-update")
+u.do("SIM.press('You') SIM.go(.6)"); check(u, "so can you, and the page says how old it is", UP + " and SIM.find('Data by Warcraft Logs, 2 hours ago.')"); shot(u, "d-update-you")
+u.do("SIM.press('Update') SIM.go(.6)"); check(u, "the first time it says what happens", "SIM.find('Update this page?') and not SIM.reloaded and #A.db.ask==0"); shot(u, "e-update-asks")
+u.do("SIM.press('Not now') SIM.go(.6)"); check(u, "Not now asks for nothing", "not SIM.reloaded and #A.db.ask==0 and " + UP)
+u.do("SIM.press('Update') SIM.go(.6) SIM.press('Update') SIM.go(.2)"); check(u, "yes: it asks for this page and comes back to it", "SIM.reloaded and A.db.ask[1].kind=='character' and A.db.ask[1].key=='ana bell@pvp-us' and A.db.back.n=='me'")
+NEW2 = "NEW=function() return {v=3,at=time()+60,done={['character:ana bell@pvp-us']={time()+60,false}},times={['characters:ana bell@pvp-us']=time()},characters={['ana bell@pvp-us']=WoWMobile_LogsData.characters['ana bell@pvp-us']}} end "
+u = again(u, TIMES + NEW2); u.do("SIM.fire('PLAYER_ENTERING_WORLD',false,true) SIM.go(.4)"); check(u, "meanwhile there is no second Update", "A:CurrentScreen()=='me' and not " + UP); shot(u, "f-updating")
+u.do("L.start=L.start-30 SIM.go(2)"); check(u, "then it is new", "SIM.find('Data by Warcraft Logs, a minute ago.') and " + UP + " and not SIM.reloaded")
+u.do("L.D.done={} A.db.ask={} SIM.combat=true SIM.press('Update') SIM.go(.4)"); check(u, "it explains itself once; in a fight it waits", "not SIM.reloaded and #L.Waiting(A)==1 and SIM.find('1 thing to get. Check reloads the screen.')")
+u = Sim(saved=ON % "" + LOAD + DATA + TIMES + NEW2, addons=AD); u.do(GO + "SIM.press('You') SIM.go(.6) SIM.press('Update') SIM.go(.4)"); check(u, "what the dock brought already comes in without a /reload", "not SIM.reloaded and #A.db.ask==0 and SIM.find('Data by Warcraft Logs, a minute ago.')")
+u.do("SIM.press('Your guild') SIM.go(.6)"); check(u, "your guild can be updated", UP); shot(u, "g-update-guild")
+u.do("A:Open('fight',{code='R',f=11}) SIM.go(.6)"); check(u, "a fight is over: nothing to update", "not " + UP)
 for what, x in (("an older file is left alone", "WoWMobile_LogsData={v=2,fights={}} "), ("and an empty one", "WoWMobile_LogsData={v=3} "), ("and one that isn't a table", "WoWMobile_LogsData=5 ")):
     s = Sim(saved=ON % "" + x, addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) SIM.press('You') SIM.go(.6) SIM.press('Your guild') SIM.go(.6)"); check(s, what)
 if CUT: print("cut off:", sorted(CUT))

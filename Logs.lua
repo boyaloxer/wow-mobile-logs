@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.14", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.15", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -34,6 +34,7 @@ local SPEC = { DruidBalance = "Spell_Nature_StarFall", DruidFeral = "Ability_Dru
 local ANY = { Warrior = "Ability_Warrior_SavageBlow", Paladin = "Spell_Holy_DevotionAura", Hunter = "Ability_Marksmanship", Rogue = "Ability_BackStab", Priest = "Spell_Holy_WordFortitude", Shaman = "Spell_Nature_Lightning", Mage = "Spell_Holy_MagicalSentry", Warlock = "Spell_Shadow_DeathCoil", Druid = "Ability_Racial_BearForm" }
 local function light() return (UI.Color("bg")) > .5 end
 local function parse(t, p, text) -- a percentage in the color raiders know
+	p = tonumber(p) -- ("-": not ranked yet)
 	for _, r in ipairs(RANK) do if (p or 0) >= r[1] then UI.Paint(t, "SetTextColor", r[light() and 3 or 2]) break end end
 	t:SetText(text or p and ("%d"):format(p) or "-")
 	if not p then UI.Paint(t, "SetTextColor", "faint") end
@@ -136,7 +137,7 @@ local function fresh() -- draws the page that is open again
 	local p = n and app.screens[n]
 	if p and p.def.onShow then p.def.onShow(p.body) end
 end
-local function due() local s = 2 for _, e in ipairs(L.Waiting(app)) do s = s + (e.kind == "guild" and 8 or 2) end return s end -- how long the dock should need
+local function due() local s = 2 for _, e in ipairs(L.Waiting(app)) do s = s + (e.kind == "guild" and 12 or 3) end return s end -- how long the dock should need
 local function ready() return GetTime() - L.start >= due() end
 local function check()
 	local l, unsent = L.Waiting(app), false
@@ -154,6 +155,35 @@ local function check()
 	if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
 end
 app.Check = check
+-- "Update" at the top of a page. What the dock brought since the last /reload can be loaded as it is; for what is newer than that the
+-- dock has to be asked, and only a /reload takes the question out of the game.
+-- page() -> what the page shows: kind, key, label, who asks, and its shelf and key in the data
+local FRESH = 600 -- not older than this is new enough
+local function update(page)
+	local kind, key, label, who, shelf, at = page()
+	if not kind then return end
+	local function new() local t = L.Time(shelf, at) return t and time() - t < FRESH end
+	if not L.tried and not app.db.old and L.New(app) and new() then return fresh() end
+	local function go()
+		app.db.told = true
+		L.Ask(app, kind, key, label, who)
+		if InCombatLockdown() then fresh() else check() end -- (in a fight it waits on the list)
+	end
+	if app.db.told then return go() end
+	app:Alert({ title = "Update this page?", text = "Your screen reloads for a moment, and you come back here with the newest logs. Keep the Charging Dock open.",
+		buttons = { { "Not now" }, { "Update", go, primary = true } } })
+end
+local function updater(body, page)
+	local b = UI.Button(body, { text = "Update", style = UI.IsGlass() and "soft" or "plain", width = 74, height = 30, size = 13, onClick = function() update(page) end })
+	b:SetPoint("BOTTOMRIGHT", body, "TOPRIGHT", -X, 11)
+	b:SetFrameLevel(body:GetFrameLevel() + 20)
+	function b:Refresh()
+		local kind, key = page()
+		self:SetShown(L.real and kind ~= nil and not L.Asked(app, kind, key))
+	end
+	b:Hide()
+	return b
+end
 local function waitbar(s, body) -- at the bottom, over the page: nothing jumps when it comes or goes
 	local f = CreateFrame("Frame", nil, body)
 	f:SetSize(W, 50)
@@ -264,7 +294,7 @@ local function chooser(s, gap, onClick) -- a row that leads to another page
 	b:SetScript("OnLeave", function(self) self.over:Hide() end)
 	return s:Add(b, gap, X), b.name
 end
-local function screen(name, title, build, draw) -- every page: a scroll, what is on it, and where the data is from
+local function screen(name, title, build, draw, page) -- every page: a scroll, what is on it, and where the data is from
 	app:AddScreen(name, { title = title, keep = function(arg) return arg end, restore = function(arg) return arg end, build = function(body)
 		L.Load()
 		room(body)
@@ -272,13 +302,17 @@ local function screen(name, title, build, draw) -- every page: a scroll, what is
 		body.scroll = s
 		s.bar = waitbar(s, body)
 		build(body, s)
+		if page then body.up = updater(body, function() return page(body) end) end
 		body.note = s:Paragraph("")
 		s:Add(s.bar.room, 0, X)
 	end, onShow = function(body, arg)
 		if arg ~= nil then body.arg = arg body.fresh = true end
 		draw(body, body.arg, arg ~= nil)
 		body.scroll.bar:Refresh()
-		body.note:SetText(L.Note())
+		if body.up then body.up:Refresh() end
+		local shelf, at
+		if page then shelf, at = select(5, page(body)) end
+		body.note:SetText(L.Note(shelf, at))
 		body.scroll:Layout()
 		if arg ~= nil then body.scroll:ScrollTo(0, true) end
 	end })
@@ -323,6 +357,12 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		return e.bosses[1]
 	end
 	body.Boss, body.Zone = boss, zone
+	body.up = updater(body, function()
+		local b, key = boss(), nil
+		if not b or strtrim(text) ~= "" then return end
+		key = b[1] .. ":" .. (app.db.metric or "dps")
+		if L.D.rankings[key] then return "rankings", key, "The rankings of " .. b[2], nil, "rankings", key end
+	end)
 	local seg = #z > 1 and s:Add(UI.Segment(s.body, { options = z, width = W, get = function() local e = zone() return e and e.id end, set = function(v) app.db.zone, app.db.boss = v, nil body.Draw(true) end }), 10, X)
 	local pick, pname = chooser(s, 10, function() app:Open("bosses", zone()) end)
 	local metric = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" }, { "speed", "Speed" } }, width = W, get = function() return app.db.metric or "dps" end, set = function(v) app.db.metric = v body.Draw(true) end }), 10, X)
@@ -378,7 +418,8 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		ranks:Set(not searching and rows or {})
 		if b and not rows and not searching then none:Set("rankings", b[1] .. ":" .. m, b[2] .. (m == "dps" and ", damage" or m == "hps" and ", healing" or ", speed")) end
 		s.bar:Refresh()
-		note:SetText(L.real and L.Note() or "Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.")
+		body.up:Refresh()
+		note:SetText(L.real and L.Note("rankings", b and b[1] .. ":" .. m) or "Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.")
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
 	end
@@ -487,6 +528,9 @@ local function character(name, mine)
 		body.guild:SetShown(who and who.g and body.gid and true or false)
 		if who and who.g then L.Say(body.gname, who.g) end
 		body.Zone()
+	end, function(body)
+		local c = body.key and L.D.characters[body.key]
+		if c then return "character", body.key, c.name, nil, "characters", body.key end
 	end)
 end
 character("char")
@@ -565,6 +609,9 @@ end, function(body, arg)
 	body.list:Set(l)
 	body.miss:Hide()
 	if #l == 0 then body.miss:Set("parses", arg[1] .. ":" .. tostring(arg[2]), ("%s on %s"):format(who.name or "", body.boss or "")) end
+end, function(body)
+	local c = body.arg and L.D.characters[body.arg[1]]
+	if c then return "character", body.arg[1], c.name, nil, "characters", body.arg[1] end
 end)
 
 ---------------------------------------------------------------------------
@@ -692,7 +739,7 @@ local function guild(name, mine)
 		body.seg:SetShown(g ~= nil)
 		body.miss:Hide()
 		if not g and gid then body.miss:Set("guild", gid, who and (who.g or who.name) or "This guild") end
-	end)
+	end, function(body) if body.g then return "guild", tostring(body.gid), body.g.name, nil, "guilds", tostring(body.gid) end end)
 end
 guild("guild")
 guild("mine", true)

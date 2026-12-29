@@ -18,7 +18,7 @@ Warcraft Logs, in the game. An app for [WoW Mobile](https://github.com/boyaloxer
    addon can't go online, so the dock brings the logs. **[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest)** (the Mac build has not been tried on a real Mac).
 4. Give it your Warcraft Logs key, as below, then restart the game.
 
-Your own page, your guild and the rankings come by themselves. For anything else press **Get it**, then **Check**.
+Your own page, your guild and the rankings come by themselves. For anything else press **Get it**, then **Check**. **Update**, at the top of a page, gets its newest logs.
 
 ## Your Warcraft Logs key
 

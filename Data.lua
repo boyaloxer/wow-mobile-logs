@@ -13,6 +13,7 @@
 --   reports = { [code] = { title, t, zone, zname, owner, g, gid, fights = { { id, b, name, kill, t, s, left, size }, ... } } },
 --   fights = { ["code:fight"] = { b, name, code, f, kill, t, s, size, g, gid, deaths, players = { { id, name, class, spec, ilvl, p, dmg, heal, taken,
 --     active = { dmg, heal, taken }, ab = { { spell, total }, ... } }, ... } } },
+--   times = { ["shelf:key"] = when it was read, for rankings, characters, guilds and reports },
 --   logs = { ["code:fight:player"] = { casts = { { second, spell, target }, ... }, boss = { the same }, damage = { { a, v, uses, n, crit, miss, ticks, up }, ... },
 --     auras = { { a, kind = "buff"|"debuff", own, up, n, on = { { from, to }, ... } }, ... }, dots = { [spell] = { { from, to }, ... } } } } }
 local _, L = ...
@@ -24,7 +25,7 @@ function L.Load()
 	local D = rawget(_G, "WoWMobile_LogsData")
 	L.real = type(D) == "table" and D.v == 3
 	D = L.real and D or { zones = {} }
-	for _, k in ipairs({ "abilities", "zones", "rankings", "characters", "guilds", "reports", "fights", "logs", "done" }) do if type(D[k]) ~= "table" then D[k] = {} end end
+	for _, k in ipairs({ "abilities", "zones", "rankings", "characters", "guilds", "reports", "fights", "logs", "done", "times" }) do if type(D[k]) ~= "table" then D[k] = {} end end
 	L.D, L.at = D, tonumber(D.at) or 0
 	L.Index()
 	return D
@@ -111,7 +112,7 @@ function L.New(app) -- loads what came in since. True when it was something.
 	local N = rawget(_G, "WoWMobile_LogsNew")
 	app.db.tried = time()
 	if type(N) ~= "table" or N.v ~= 3 or (tonumber(N.at) or 0) <= L.at then return false end
-	for _, k in ipairs({ "abilities", "rankings", "characters", "guilds", "reports", "fights", "logs", "done" }) do for id, v in pairs(type(N[k]) == "table" and N[k] or {}) do L.D[k][id] = v end end
+	for _, k in ipairs({ "abilities", "rankings", "characters", "guilds", "reports", "fights", "logs", "done", "times" }) do for id, v in pairs(type(N[k]) == "table" and N[k] or {}) do L.D[k][id] = v end end
 	if type(N.zones) == "table" and #N.zones > 0 then L.D.zones = N.zones end
 	L.D.me, L.at, L.real = N.me or L.D.me, tonumber(N.at), true
 	L.Index()
@@ -154,10 +155,12 @@ function L.Short(v) if v >= 1e6 then return ("%.2fm"):format(v / 1e6) elseif v >
 function L.Day(t) return date("%b ", t) .. tonumber(date("%d", t)) end
 function L.Ago(t)
 	local h = (time() - t) / 3600
-	if h < 1 then return "less than an hour ago" elseif h < 2 then return "an hour ago" elseif h < 48 then return ("%d hours ago"):format(h) end
+	if h < 1 then local m = math.max(1, math.floor(h * 60)) return m == 1 and "a minute ago" or m .. " minutes ago" elseif h < 2 then return "an hour ago" elseif h < 48 then return ("%d hours ago"):format(h) end
 	return ("%d days ago"):format(h / 24)
 end
-function L.Note() return L.real and "Data by Warcraft Logs, " .. L.Ago(L.at) .. "." or "" end
+-- how old what a page shows is: rankings, characters, guilds, reports (the Charging Dock 0.21 or newer says it)
+function L.Time(shelf, key) return shelf and key and tonumber(L.D.times[shelf .. ":" .. key]) or nil end
+function L.Note(shelf, key) return L.real and "Data by Warcraft Logs, " .. L.Ago(L.Time(shelf, key) or L.at) .. "." or "" end
 function L.Ability(a) local e = L.D.abilities[a] return e and e[1] or a == "all" and "Boss" or "Spell " .. a, e and e[2] or a == "all" and "INV_Misc_Bone_HumanSkull_01" or nil end
 -- Inter, the phone's font, has no Korean or Chinese letters. The game has fonts that do.
 function L.Say(t, text)
