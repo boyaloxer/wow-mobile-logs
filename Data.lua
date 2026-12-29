@@ -1,4 +1,4 @@
--- Data: what Warcraft Logs says, from the file the Charging Dock writes (the addon WoWMobile_LogsData, made by tools/convert.py until then).
+-- Data: what Warcraft Logs says, from the file the Charging Dock writes (the addon WoWMobile_LogsData).
 -- WoWMobile_LogsData = { v = 3, at = time, me = character key, done = { ["kind:key"] = { time, why there is nothing or false } },
 --   abilities = { [spell id] = { name, icon } }, zones = { { id, name, bosses = { { id, name }, ... } }, ... },
 --   rankings = { ["boss id:dps"|"hps"|"speed"] = { { name, class, spec, v, s = seconds, t, ilvl, g, gid, server, region, code, f, deaths }, ... } },
