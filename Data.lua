@@ -51,6 +51,24 @@ function L.Index()
 	table.sort(L.names, function(a, b) return a.low < b.low end)
 end
 function L.Key(name, server, region) return ("%s@%s-%s"):format(name or "?", server or "?", region or "?"):lower() end
+-- Who is playing: the game knows. (What the dock wrote down as "me" is who played when it last looked, and that may be another character.)
+-- -> the key, and what is known of them without Warcraft Logs
+local RULES = { pvp = "PvP", normal = "Normal", rp = "Roleplay", rppvp = "Roleplay PvP" }
+function L.Me()
+	local name = WoWMobile.GetPlayer and WoWMobile:GetPlayer()
+	local s = WoWMobile.GetServer and WoWMobile:GetServer() or {}
+	local old = L.D.me and L.D.characters[L.D.me]
+	if not name then return L.D.me end
+	local region, server = s.region or old and old.region, RULES[s.ruleset] or old and old.server
+	if not region or not server then return L.D.me end
+	local class = select(2, UnitClass("player"))
+	class = type(class) == "string" and class:sub(1, 1):upper() .. class:sub(2):lower() or nil
+	local key = L.Key(name, server, region)
+	if not L.D.characters[key] then -- the same one, if Warcraft Logs calls the server something else
+		for k, c in pairs(L.D.characters) do if (c.name or ""):lower() == name:lower() and (c.region or ""):lower() == region:lower() then key = k end end
+	end
+	return key, { name = name, class = class, server = server, region = region }
+end
 function L.Where(x) return x.server and ("%s %s"):format((x.region or ""):upper(), x.server) or "" end
 function L.Home(f) local g = f.gid and L.D.guilds[f.gid] return g and g.server, g and g.region end
 

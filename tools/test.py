@@ -21,11 +21,11 @@ def check(s, what, code=None):
     done += 1; print("ok  ", what)
 AD = ("WoWMobile", "WoWMobile_Logs"); ON = "WoWMobileDB={phone={welcomed=true,logins=9}%s} IsShiftKeyDown=function() return SIM.sh end IsControlKeyDown=function() return SIM.ct end "
 s = Sim(saved=ON % "", addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs"); check(s, "with nothing from the dock it says so", "SIM.find('Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.')"); shot(s, "0-empty")
-s.do("SIM.press('You') SIM.go(.6)"); check(s, "nobody yet", "SIM.find('Your character')"); s.do("SIM.press('Your guild') SIM.go(.6)"); check(s, "no guild yet", "A:CurrentScreen()=='mine'")
+s.do("SIM.press('You') SIM.go(.6)"); check(s, "it knows who plays, without the dock", "SIM.find('Jaina') and SIM.find('Get it')"); s.do("SIM.press('Your guild') SIM.go(.6)"); check(s, "no guild yet", "A:CurrentScreen()=='mine'")
 
 # invented people, in the shape of the real thing
 now = int(T.time()); names = ["Ana Bell", "Bo Crow", "Cy Dune", "Éloi Fay", "전사 하나", "黑暗之刃"]; cls = ["Rogue", "Mage", "Warrior", "Priest", "Hunter", "Warlock"]
-DATA = """WoWMobile_LogsData={v=3,at=%d,me='ana bell@pvp-us',abilities={[1]={'Melee','x'},[10]={'Stab','a'},[11]={'Poison','b'},[12]={'Odd','../bad'},[20]={'Roar','c'},[21]={'Bite','d'},[30]={'Haste','e'},[31]={'Haste','e'},[32]={'Blessing','f'}},
+DATA = """SIM.name={'Ana','Bell'} WoWMobile_LogsData={v=3,at=%d,me='ana bell@pvp-us',abilities={[1]={'Melee','x'},[10]={'Stab','a'},[11]={'Poison','b'},[12]={'Odd','../bad'},[20]={'Roar','c'},[21]={'Bite','d'},[30]={'Haste','e'},[31]={'Haste','e'},[32]={'Blessing','f'}},
 zones={{id=1,name='Barrow',bosses={{101,'First'},{102,'Second'}}},{id=2,name='Summit',bosses={{201,'Big Boss'},{202,'Other Boss'}}}},
 rankings={['201:dps']={%s},['201:speed']={{g='Quick Ones',gid=9,server='PvP',region='EU',s=80,t=%d,deaths=1,code='Z',f=1}}},
 characters={['ana bell@pvp-us']={name='Ana Bell',class='Rogue',spec='Combat',server='PvP',region='us',g='Oak',gid=5,zones={[2]={best=88.5,med=70.2,points=1369,rank=719,regionrank=362,serverrank=295,bosses={[201]={best=99.4,med=79,kills=3,v=964,fast=170,spec='Combat'}}}},
@@ -81,6 +81,8 @@ u = Sim(saved=ON % "" + LOAD + DATA, addons=AD); u.do("SIM.go(7) P.Phone.OpenApp
 u.do("SIM.fire('PLAYER_LOGOUT')"); u = again(u); u.do("SIM.fire('PLAYER_ENTERING_WORLD',false,true) SIM.go(.4)"); check(u, "a /reload typed by hand: the same page, and the way back", "A:CurrentScreen()=='fight' and #A.stack==3 and A.stack[2][1]=='guild' and P.Phone.IsShown()")
 u.do("SIM.press('Get it') SIM.press('Check') SIM.fire('PLAYER_LOGOUT')"); u = again(u); u.do("SIM.fire('PLAYER_ENTERING_WORLD',false,true) SIM.go(.4)"); check(u, "Check keeps the way back as well", "A:CurrentScreen()=='fight' and #A.stack==3 and SIM.find('Getting 1 thing...')")
 u.do("A:Open('main') SIM.go(.6) A.screens.main.body.box:SetText('ana') SIM.go(.2) SIM.fire('PLAYER_LOGOUT')"); u = again(u); u.do("SIM.fire('PLAYER_ENTERING_WORLD',false,true) SIM.go(.4)"); check(u, "and a search", "A.screens.main.body.box:GetText()=='ana'")
+z = Sim(saved=ON % "" + DATA + " SIM.name={'Bo','Crow'} WoWMobile_LogsData.characters['bo crow@pvp-us']={name='Bo Crow',class='Mage',spec='Frost',server='PvP',region='us',g='Far',gid=8,zones={}} ", addons=AD)
+z.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs SIM.press('You') SIM.go(.6)"); check(z, "You is the character that is played, not the one the dock saw last", "SIM.find('Bo Crow') and not SIM.find('Ana Bell') and SIM.find('Far')")
 NEW = "NEW=function() return {v=3,at=time()+60,done={['fight:B:2']={time()+60,false}},fights={['B:2']={b=201,name='Big Boss',code='B',f=2,kill=true,t=time(),s=180,players={{id=1,name='Ana Bell',class='Rogue',p=30,dmg=1800}}}},abilities={}} end "
 s = again(s, NEW); check(s, "and the phone is back on that page at once, not flying in, and waits", "P.Phone.out==1 and P.Phone.parts.k==1 and not P.Phone.parts.card:IsShown() and SIM.find('The Charging Dock is getting it.') and P.Phone.IsShown() and A:CurrentScreen()=='fight' and SIM.find('Getting 1 thing...') and not SIM.find('Check')")
 s.do("L.start=L.start-30 SIM.go(2)"); check(s, "it comes in by itself, without another /reload", "LOADS.WoWMobile_LogsNew==1 and SIM.find('Ana Bell') and not SIM.find('Get it') and #L.Waiting(A)==0 and not SIM.reloaded")

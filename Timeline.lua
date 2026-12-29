@@ -8,6 +8,14 @@ local HEAD, ROW, PIC = 24, 28, 22
 local BAR = { boss = { .75, .2, .2 }, cast = { .5, .42, 1 }, own = { .2, .62, .45 }, buff = { .25, .45, .7 }, debuff = { .75, .35, .15 } }
 local TITLE = { boss = "Boss", cast = "Casts", own = "Buffs", buff = "Buffs from others", debuff = "Debuffs" }
 
+-- a picture from the game, under glass (a phone before alpha27 has no such thing)
+function L.Pic(parent, size)
+	local UI = WoWMobile.UI
+	if UI.Icon then return UI.Icon(parent, size) end
+	local t = parent:CreateTexture(nil, "ARTWORK")
+	t:SetSize(size, size)
+	return t
+end
 -- the ability's picture as the game has it: by its number first, else by the file's name
 function L.Icon(t, a)
 	local _, file = L.Ability(a)
@@ -68,8 +76,7 @@ function L.Timeline(parent, w, h, names)
 		local f = CreateFrame("Frame", nil, sideC)
 		f:SetSize(LEFT, ROW)
 		f:EnableMouse(true)
-		f.icon = f:CreateTexture(nil, "ARTWORK")
-		f.icon:SetSize(24, 24)
+		f.icon = L.Pic(f, 24)
 		f.icon:SetPoint("LEFT", f, "LEFT", 4, 0)
 		f.name = UI.Text(f, "", { size = 12, width = LEFT - 40 })
 		f.name:SetPoint("LEFT", f, "LEFT", 34, 0)

@@ -13,7 +13,7 @@ local function fit(c)
 	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.12", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.13", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -55,7 +55,7 @@ local function line(parent, h, cols, onClick)
 	r.over = fill(r, "raised")
 	r.over:SetAllPoints(r)
 	r.over:Hide()
-	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon = L.Pic(r, 24)
 	r.icon:Hide()
 	for i, c in ipairs(cols) do
 		c = fit(c)
@@ -342,7 +342,7 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
 	end
-	local box = UI.Input(body, { hint = "Search for a player or guild", max = 40, clear = true, width = W, onChange = function(t) text = t if body.Draw then body.Draw(true) end end })
+	local box = UI.Input(body, { hint = "Search for a player or guild", search = true, max = 40, clear = true, width = W, onChange = function(t) text = t if body.Draw then body.Draw(true) end end })
 	box:SetPoint("TOP", body, "TOP", 0, -4)
 	body.box = box
 end, onShow = function(body) body.Draw() end })
@@ -382,8 +382,7 @@ local function character(name, mine)
 	screen(name, "", function(body, s)
 		local top = CreateFrame("Frame", nil, s.body)
 		top:SetSize(W, 48)
-		body.icon = top:CreateTexture(nil, "ARTWORK")
-		body.icon:SetSize(40, 40)
+		body.icon = L.Pic(top, 40)
 		body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
 		body.name = UI.Text(top, "", { size = 18, weight = "bold", width = W - 60 })
 		body.name:SetPoint("TOPLEFT", top, "TOPLEFT", 54, -4)
@@ -426,10 +425,12 @@ local function character(name, mine)
 			s:Layout()
 		end
 	end, function(body, arg)
-		local key = arg and arg[1] or mine and L.D.me
+		local me, self = nil, nil
+		if mine then me, self = L.Me() end
+		local key = arg and arg[1] or me
 		body.key = key
 		local c = key and L.D.characters[key]
-		local who = c or arg and arg[2]
+		local who = c or arg and arg[2] or self
 		body.who = who
 		body:SetTitle(mine and "You" or "Character")
 		body.icon:SetShown(who ~= nil)
@@ -647,7 +648,8 @@ local function guild(name, mine)
 		end
 	end, function(body, arg)
 		local gid = arg and arg[1]
-		if mine then local c = L.D.me and L.D.characters[L.D.me] gid = c and c.gid end
+		local me, self
+		if mine then me, self = L.Me() local c = me and L.D.characters[me] gid = c and c.gid end
 		local g = gid and L.D.guilds[gid]
 		body.g, body.gid = g, gid
 		local who = g or arg and arg[2]
@@ -765,8 +767,7 @@ end
 local function whoTop(body, s)
 	local top = CreateFrame("Frame", nil, s.body or s)
 	top:SetSize(W, 46)
-	body.icon = top:CreateTexture(nil, "ARTWORK")
-	body.icon:SetSize(38, 38)
+	body.icon = L.Pic(top, 38)
 	body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
 	body.name = UI.Text(top, "", { size = 17, weight = "bold", width = W - 110 })
 	body.name:SetPoint("TOPLEFT", top, "TOPLEFT", 50, -4)
