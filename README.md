@@ -2,7 +2,7 @@
 
 Warcraft Logs, in the game. An app for [WoW Mobile](https://github.com/boyaloxer/wow-mobile), in World of Warcraft: Forever.
 
-![Rankings, a fight and a player's page](docs/logs.jpg)
+![Logs: the rankings of a boss, and one fight](docs/logs.jpg)
 
 - **You and your guild.** Best and median on every boss, All Stars, and how your guild's members rank.
 - **Rankings.** Damage, healing and speed for every boss.
