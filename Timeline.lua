@@ -3,9 +3,11 @@
 local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
+local ROUND = "Interface\\AddOns\\WoWMobile\\Media\\circle"
 local ZOOM = { 4, 7, 12, 20, 32, 50 } -- a second's width
 local HEAD, ROW, PIC = 24, 28, 22
-local BAR = { boss = { .75, .2, .2 }, cast = { .5, .42, 1 }, own = { .2, .62, .45 }, buff = { .25, .45, .7 }, debuff = { .75, .35, .15 } }
+-- the main colour for what the player did, a quiet one for what came from others, red for what was against them
+local BAR = { boss = { "down", .75 }, cast = { "accent", .95 }, own = { "good", .7 }, buff = { "text", .3 }, debuff = { "down", .5 } }
 local TITLE = { boss = "Boss", cast = "Casts", own = "Buffs", buff = "Buffs from others", debuff = "Debuffs" }
 
 -- a picture from the game, under glass (a phone before alpha27 has no such thing)
@@ -60,8 +62,9 @@ function L.Timeline(parent, w, h, names)
 	local view, viewC = window(LEFT, HEAD, vw, vh)
 	local headC = CreateFrame("Frame", nil, view) -- the headings stay at the left
 	headC:SetSize(1, 1)
-	local read = UI.Text(T, "", { size = 12, weight = "medium", width = w - 8 })
-	read:SetPoint("BOTTOMLEFT", T, "BOTTOMLEFT", 4, 3)
+	local read = UI.Text(T, "", { size = 12, width = w - 12 })
+	read:SetPoint("BOTTOMLEFT", T, "BOTTOMLEFT", 6, 5)
+	local function hint() UI.Paint(read, "SetTextColor", "sub") read:SetText(T.hint or "") end
 	local x, y, sec, rows, total = 0, 0, ZOOM[3], {}, 1
 	local level, zoom = 3, ZOOM
 	local high = 0
@@ -69,7 +72,26 @@ function L.Timeline(parent, w, h, names)
 	-- what is drawn is taken from these, and used again
 	local function pool(make) local p = { n = 0 } function p:Get() self.n = self.n + 1 local o = self[self.n] if not o then o = make() self[self.n] = o end o:Show() return o end function p:Done() for i = self.n + 1, #self do self[i]:Hide() end end return p end
 	local function tex(f, layer, sub) return function() local t = f:CreateTexture(nil, layer, nil, sub) t:SetTexture(WHITE) return t end end
-	local stripes, bands, pics, lines = pool(tex(viewC, "BACKGROUND", 0)), pool(tex(viewC, "BACKGROUND", 2)), pool(function() return viewC:CreateTexture(nil, "ARTWORK") end), pool(tex(viewC, "BACKGROUND", 1))
+	-- a bar with round ends: two half circles and what is between them
+	local function band()
+		local b, l, m, r = {}, viewC:CreateTexture(nil, "BACKGROUND", nil, 2), viewC:CreateTexture(nil, "BACKGROUND", nil, 2), viewC:CreateTexture(nil, "BACKGROUND", nil, 2)
+		l:SetTexture(ROUND) l:SetTexCoord(0, .5, 0, 1)
+		m:SetTexture(WHITE)
+		r:SetTexture(ROUND) r:SetTexCoord(.5, 1, 0, 1)
+		m:SetPoint("LEFT", l, "RIGHT", 0, 0)
+		r:SetPoint("LEFT", m, "RIGHT", 0, 0)
+		function b:Show() l:Show() m:Show() r:Show() end
+		function b:Hide() l:Hide() m:Hide() r:Hide() end
+		function b:Put(x, y, w, h, c)
+			w = math.max(3, w)
+			local e = math.min(h, w - 1) / 2
+			l:SetSize(e, h) r:SetSize(e, h) m:SetSize(w - 2 * e, h)
+			l:SetPoint("LEFT", viewC, "TOPLEFT", x, y)
+			for _, t in ipairs({ l, m, r }) do UI.Paint(t, "SetVertexColor", c[1], c[2]) end
+		end
+		return b
+	end
+	local stripes, bands, pics, lines = pool(tex(viewC, "BACKGROUND", 0)), pool(band), pool(function() return L.Pic(viewC, PIC) end), pool(tex(viewC, "BACKGROUND", 1))
 	local ticks = pool(function() return UI.Text(clockC, "", { size = 11, color = "sub", justify = "CENTER" }) end)
 	local heads = pool(function() return UI.Text(headC, "", { size = 11, weight = "medium", color = "sub" }) end)
 	local labels = pool(function()
@@ -112,17 +134,14 @@ function L.Timeline(parent, w, h, names)
 				high = high + 22
 			end
 			r.y = high
-			if i % 2 == 0 then
+			if rows[i + 1] and rows[i + 1].group == r.group then -- a fine line under it
 				local s = stripes:Get()
-				s:SetSize(wide, ROW)
-				s:SetPoint("TOPLEFT", viewC, "TOPLEFT", 0, -high)
-				UI.Paint(s, "SetVertexColor", "surface")
+				s:SetSize(wide, 1)
+				s:SetPoint("TOPLEFT", viewC, "TOPLEFT", 0, -high - ROW)
+				UI.Paint(s, "SetVertexColor", "line")
 			end
 			for _, b in ipairs(r.on) do
-				local t = bands:Get()
-				t:SetSize(math.max(2, (b[2] - b[1]) * sec), r.group == "cast" and 8 or 14)
-				t:SetPoint("LEFT", viewC, "TOPLEFT", 8 + b[1] * sec, -(high + ROW / 2))
-				UI.Paint(t, "SetVertexColor", BAR[r.group], .8)
+				bands:Get():Put(8 + b[1] * sec, -(high + ROW / 2), (b[2] - b[1]) * sec, r.group == "cast" and 6 or 10, BAR[r.group])
 			end
 			for _, c in ipairs(r.casts) do
 				local t = pics:Get()
@@ -152,6 +171,12 @@ function L.Timeline(parent, w, h, names)
 		for _, p in ipairs({ stripes, bands, pics, lines, ticks, heads, labels }) do p:Done() end
 		place()
 	end
+	function T:High(to) -- another height
+		vh = to - HEAD - 24
+		self:SetHeight(to)
+		side:SetHeight(vh) view:SetHeight(vh) hair:SetHeight(vh)
+		draw()
+	end
 	function T:Set(log, seconds, what)
 		rows, total = L.Rows(log, what), seconds
 		self.rows = rows
@@ -162,7 +187,7 @@ function L.Timeline(parent, w, h, names)
 			level, sec = 1, fit
 			self.sec = sec
 		end
-		if not hair:IsShown() then read:SetText(self.hint or "") end
+		if not hair:IsShown() then hint() end
 		draw()
 		place(self.keep and x or 0, 0)
 	end
@@ -202,6 +227,7 @@ function L.Timeline(parent, w, h, names)
 			elseif on then s = s .. "   " .. L.Ability(r.a) .. ("  (%s to %s)"):format(L.Clock(on[1]), L.Clock(on[2]))
 			else s = s .. "   " .. L.Ability(r.a) end
 		end
+		UI.Paint(read, "SetTextColor", "text")
 		read:SetText(s)
 		hair:Show()
 		hair:ClearAllPoints()
@@ -213,7 +239,7 @@ function L.Timeline(parent, w, h, names)
 	view:RegisterForDrag("LeftButton")
 	local from
 	view:SetScript("OnEnter", function(self) self.over = true end)
-	local function rest(self) self.over = nil from = nil hair:Hide() read:SetText(T.hint or "") end
+	local function rest(self) self.over = nil from = nil hair:Hide() hint() end
 	view:SetScript("OnLeave", function(self) if not from then rest(self) end end)
 	view:SetScript("OnHide", rest)
 	view:SetScript("OnDragStart", function() local px, py = pointer() from = { px, py, x, y } end)

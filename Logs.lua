@@ -2,25 +2,27 @@
 local _, L = ...
 local UI = WoWMobile.UI
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local W, X = 340, 10 -- how wide a page's things are: 340 on a phone, more on a tablet (each page sets it first)
+local W, X = 328, 16 -- how wide a page's things are: 328 on a phone, more on a tablet (each page sets it first)
 local function room(body) W = body:GetWidth() - 2 * X end
 -- the columns below are written for a phone; on a wider page the numbers move apart and the names get the room
+local IN = 4 -- and everything a little further in, away from the card's edge
 local function fit(c)
-	local k = W / 340
-	if k == 1 then return c end
+	local k = (W - 2 * IN) / 340
 	local o = {}
 	for i = 1, 7 do o[i] = c[i] end -- (not every column has them all)
-	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
+	o[1] = c[1] + IN
+	if c[3] == "RIGHT" and c[1] + c[2] >= 324 then o[1] = W - 14 - c[2] -- the last one ends where the lines do
+	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.13", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.14", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
-app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
+app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
 ---------------------------------------------------------------------------
 -- Colors and small pieces
 ---------------------------------------------------------------------------
-local RANK = { { 100, { .9, .8, .5 }, { .6, .48, .1 } }, { 99, { .89, .41, .66 }, { .75, .2, .48 } }, { 95, { 1, .5, 0 }, { .8, .38, 0 } }, { 75, { .72, .36, 1 }, { .5, .15, .8 } }, { 50, { .2, .55, 1 }, { 0, .35, .8 } }, { 25, { .12, 1, 0 }, { .05, .52, .05 } }, { 0, { .62, .62, .62 }, { .42, .42, .42 } } }
+local RANK = { { 100, { .9, .8, .5 }, { .6, .48, .1 } }, { 99, { .89, .41, .66 }, { .75, .2, .48 } }, { 95, { 1, .5, 0 }, { .8, .38, 0 } }, { 75, { .72, .36, 1 }, { .5, .15, .8 } }, { 50, { .2, .55, 1 }, { 0, .35, .8 } }, { 25, { .32, .9, .3 }, { .05, .52, .05 } }, { 0, { .62, .62, .62 }, { .42, .42, .42 } } }
 local QUALITY = { artifact = 100, astounding = 99, legendary = 95, epic = 75, rare = 50, uncommon = 25, common = 0 }
 local CLASS = { Warrior = { .78, .61, .43 }, Paladin = { .96, .55, .73 }, Hunter = { .67, .83, .45 }, Rogue = { 1, .96, .41 }, Priest = { 1, 1, 1 }, Shaman = { .15, .5, 1 }, Mage = { .25, .78, .92 }, Warlock = { .55, .55, .95 }, Druid = { 1, .49, .04 } }
 local SPEC = { DruidBalance = "Spell_Nature_StarFall", DruidFeral = "Ability_Druid_CatForm", DruidGuardian = "Ability_Racial_BearForm", DruidRestoration = "Spell_Nature_HealingTouch", ["HunterBeast Mastery"] = "Ability_Hunter_BeastTaming", HunterMarksmanship = "Ability_Marksmanship", HunterSurvival = "Ability_Hunter_SwiftStrike",
@@ -50,10 +52,14 @@ local function fill(f, color, alpha, layer) local t = f:CreateTexture(nil, layer
 local function line(parent, h, cols, onClick)
 	local r = CreateFrame("Button", nil, parent)
 	r:SetSize(W, h)
-	r.back = fill(r, "surface")
-	r.back:SetAllPoints(r)
-	r.over = fill(r, "raised")
-	r.over:SetAllPoints(r)
+	r.back = fill(r, "line", nil, "BORDER") -- between it and the one above
+	r.back:SetHeight(1)
+	r.back:SetPoint("TOPLEFT", r, "TOPLEFT", 14, 0)
+	r.back:SetPoint("TOPRIGHT", r, "TOPRIGHT", -14, 0)
+	r.over = CreateFrame("Frame", nil, r) -- lights up under the pointer
+	r.over:SetPoint("TOPLEFT", 6, -2)
+	r.over:SetPoint("BOTTOMRIGHT", -6, 2)
+	UI.Box(r.over, 12, "raised")
 	r.over:Hide()
 	r.icon = L.Pic(r, 24)
 	r.icon:Hide()
@@ -69,8 +75,9 @@ local function line(parent, h, cols, onClick)
 	r:SetScript("OnLeave", function(self) self.over:Hide() end)
 	return r
 end
-local function head(s, cols) -- the names of the columns
+local function head(s, cols) -- the names of the columns: the first line on the card of the list that comes next
 	local r = CreateFrame("Frame", nil, s.body)
+	s.heads = r
 	r:SetSize(W, 22)
 	r.t = {}
 	for i, c in ipairs(cols) do
@@ -79,11 +86,17 @@ local function head(s, cols) -- the names of the columns
 		t:SetPoint("LEFT", r, "LEFT", c[1], 0)
 		r.t[i] = t
 	end
-	return s:Add(r, 10, X)
+	return s:Add(r, 14, X)
 end
 -- lines that are made as they are needed. make(parent), draw(line, entry, number). The page keeps what stands after them at the end.
 local function list(s, make, draw, most)
-	local l = { rows = {}, most = most or 50 }
+	local l, top = { rows = {}, most = most or 50 }, s.heads
+	s.heads = nil
+	local card = CreateFrame("Frame", nil, s.body) -- they all lie on it
+	card:SetFrameLevel(s.body:GetFrameLevel())
+	UI.Box(card, 20, "surface")
+	local tail = s:Add(CreateFrame("Frame", nil, s.body), 0) -- its lower edge
+	tail:SetSize(W, 5)
 	local more = UI.Button(s.body, { text = "Show more", style = "soft", width = W, onClick = function() l.most = l.most + 50 l:Set(l.data) end })
 	s:Add(more, 10, X)
 	function l:Set(data)
@@ -92,15 +105,25 @@ local function list(s, make, draw, most)
 		for i = 1, math.max(n, #self.rows) do
 			local r = self.rows[i]
 			if i <= n and not r then
-				r = s:Add(make(s.body), i == 1 and 2 or 0, X)
+				r = s:Add(make(s.body), i == 1 and (top and 1 or 14) or 0, X)
+				r:SetFrameLevel(card:GetFrameLevel() + 3)
 				local it = table.remove(s.items)
-				for at, e in ipairs(s.items) do if e.w == more then table.insert(s.items, at, it) break end end
+				if i == 1 then self.first = it end
+				for at, e in ipairs(s.items) do if e.w == tail then table.insert(s.items, at, it) break end end
 				self.rows[i] = r
 			end
 			r:SetShown(i <= n)
-			if i <= n then r.back:SetShown(i % 2 == 1) r.go = nil draw(r, data[i], i) end
+			if i <= n then r.back:SetShown(i > 1 or top ~= nil and top:IsShown()) r.go = nil draw(r, data[i], i) end
 		end
 		more:SetShown(#data > n)
+		card:SetShown(n > 0)
+		tail:SetShown(n > 0)
+		if n > 0 then
+			local names = top and top:IsShown()
+			self.first.gap = names and 1 or 14
+			card:SetPoint("TOPLEFT", names and top or self.rows[1], "TOPLEFT", 0, 5)
+			card:SetPoint("BOTTOMRIGHT", self.rows[n], "BOTTOMRIGHT", 0, -5)
+		end
 		s:Layout()
 	end
 	return l
@@ -135,9 +158,9 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 	f:SetPoint("BOTTOM", body, "BOTTOM", 0, 8)
 	f:SetFrameLevel(body:GetFrameLevel() + 14)
 	f:EnableMouse(true)
-	UI.Box(f, 14, "sheet")
+	UI.Box(f, 20, "sheet")
 	f.text = UI.Text(f, "", { size = 13, weight = "medium", width = W - 124, lines = 2 })
-	f.text:SetPoint("LEFT", f, "LEFT", 14, 0)
+	f.text:SetPoint("LEFT", f, "LEFT", 16, 0)
 	f.go = UI.Button(f, { text = "Check", width = 86, height = 34, onClick = check })
 	f.go:SetPoint("RIGHT", f, "RIGHT", -8, 0)
 	f.back = fill(f, "line", nil, "ARTWORK")
@@ -149,7 +172,11 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 	f.room = CreateFrame("Frame", nil, s.body) -- the end of the page can still be read above it
 	f.room:SetSize(W, 56)
 	f.room:Hide()
-	f:SetScript("OnUpdate", function(self) if self.wait then self.done:SetWidth(math.max(1, 90 * math.min(1, (GetTime() - L.start) / due()))) end end)
+	f:SetScript("OnUpdate", function(self)
+		local up = app.root and app.root:GetFrameLevel() + 36 -- over the soft end of the page, whichever level that is on now
+		if up and self:GetFrameLevel() ~= up then self:SetFrameLevel(up) end
+		if self.wait then self.done:SetWidth(math.max(1, 90 * math.min(1, (GetTime() - L.start) / due()))) end
+	end)
 	function f:Refresh()
 		local l, unsent = L.Waiting(app), false
 		for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
@@ -159,6 +186,7 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 		f.go:SetShown(not self.wait)
 		f.back:SetShown(self.wait) f.done:SetShown(self.wait)
 		f:SetShown(#l > 0)
+		if self.onRoom then self.onRoom(#l > 0) end
 		if f.room:IsShown() ~= (#l > 0) then f.room:SetShown(#l > 0) s:Layout() end
 	end
 	f:Hide()
@@ -194,7 +222,7 @@ end
 local function missing(s)
 	local f = CreateFrame("Frame", nil, s.body)
 	f:SetSize(W, 132)
-	UI.Box(f, 14, "surface")
+	UI.Box(f, 20, "surface")
 	local t = UI.Text(f, "", { size = 14, weight = "bold", width = W - 32, lines = 2 })
 	t:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
 	local d = UI.Text(f, "", { size = 12, color = "sub", width = W - 32, lines = 3 })
@@ -215,6 +243,24 @@ local function missing(s)
 	end
 	f:Hide()
 	return s:Add(f, 14, X)
+end
+local function chooser(s, gap, onClick) -- a row that leads to another page
+	local b = CreateFrame("Button", nil, s.body)
+	b:SetSize(W, 48)
+	UI.Box(b, 20, "surface")
+	b.name = UI.Text(b, "", { size = 15, weight = "medium", width = W - 60 })
+	b.name:SetPoint("LEFT", b, "LEFT", 16, 0)
+	UI.Glyph(b, "chevron", 14, "faint"):SetPoint("RIGHT", b, "RIGHT", -14, 0)
+	b.over = CreateFrame("Frame", nil, b)
+	b.over:SetPoint("TOPLEFT", 4, -4)
+	b.over:SetPoint("BOTTOMRIGHT", -4, 4)
+	UI.Box(b.over, 16, "raised")
+	b.over:Hide()
+	b:RegisterForClicks("LeftButtonUp")
+	b:SetScript("OnClick", function() app:PlaySound("tap") onClick() end)
+	b:SetScript("OnEnter", function(self) self.over:Show() end)
+	b:SetScript("OnLeave", function(self) self.over:Hide() end)
+	return s:Add(b, gap, X), b.name
 end
 local function screen(name, title, build, draw) -- every page: a scroll, what is on it, and where the data is from
 	app:AddScreen(name, { title = title, keep = function(arg) return arg end, restore = function(arg) return arg end, build = function(body)
@@ -253,7 +299,7 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 	s.bar = waitbar(s, body)
 	-- what the search finds
 	local found = list(s, function(p)
-		local r = line(p, 46, { { 14, 240, "LEFT", 14, nil, "medium", 8 }, { 14, 240, "LEFT", 12, "sub", nil, -10 }, { 256, 70, "RIGHT", 12, "sub" } })
+		local r = line(p, 46, { { 10, 240, "LEFT", 14, nil, "medium", 8 }, { 10, 240, "LEFT", 12, "sub", nil, -10 }, { 256, 70, "RIGHT", 12, "sub" } })
 		return r
 	end, function(r, e)
 		if e.kind == "player" then class(r[1], e.class, e.name) else UI.Paint(r[1], "SetTextColor", "text") L.Say(r[1], e.name) end
@@ -275,27 +321,19 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		return e.bosses[1]
 	end
 	body.Boss, body.Zone = boss, zone
-	local seg = #z > 1 and s:Add(UI.Segment(s.body, { options = z, width = W, get = function() local e = zone() return e and e.id end, set = function(v) app.db.zone, app.db.boss = v, nil body.Draw(true) end }), 2, X)
-	local pick = CreateFrame("Button", nil, s.body)
-	pick:SetSize(W, 44)
-	UI.Box(pick, 12, "surface")
-	local pname = UI.Text(pick, "", { size = 15, weight = "bold", width = W - 60 })
-	pname:SetPoint("LEFT", pick, "LEFT", 14, 0)
-	UI.Glyph(pick, "chevron", 18, "sub"):SetPoint("RIGHT", pick, "RIGHT", -12, 0)
-	pick:RegisterForClicks("LeftButtonUp")
-	pick:SetScript("OnClick", function() app:Open("bosses", zone()) end)
-	s:Add(pick, 8, X)
-	local metric = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" }, { "speed", "Speed" } }, width = W, get = function() return app.db.metric or "dps" end, set = function(v) app.db.metric = v body.Draw(true) end }), 8, X)
+	local seg = #z > 1 and s:Add(UI.Segment(s.body, { options = z, width = W, get = function() local e = zone() return e and e.id end, set = function(v) app.db.zone, app.db.boss = v, nil body.Draw(true) end }), 10, X)
+	local pick, pname = chooser(s, 10, function() app:Open("bosses", zone()) end)
+	local metric = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" }, { "speed", "Speed" } }, width = W, get = function() return app.db.metric or "dps" end, set = function(v) app.db.metric = v body.Draw(true) end }), 10, X)
 	local cols = head(s, { { 4, 26, "RIGHT", "#" }, { 64, 150, "LEFT", "Name" }, { 214, 60, "RIGHT", "" }, { 276, 56, "RIGHT", "Time" } })
 	local ranks = list(s, function(p)
 		local r = line(p, 44, { { 2, 28, "RIGHT", 13, "sub" }, { 64, 160, "LEFT", 14, nil, "medium", 8 }, { 64, 160, "LEFT", 11, "sub", nil, -9 }, { 214, 60, "RIGHT", 14, nil, "bold" }, { 276, 56, "RIGHT", 12, "sub" } })
 		r.icon:SetSize(24, 24)
-		r.icon:SetPoint("LEFT", r, "LEFT", 35, 0)
+		r.icon:SetPoint("LEFT", r, "LEFT", 39, 0)
 		return r
 	end, function(r, e, i)
 		local speed = (app.db.metric or "dps") == "speed"
 		r[1]:SetText(i)
-		for n = 2, 3 do r[n]:SetPoint("LEFT", r, "LEFT", speed and 42 or 64, n == 2 and 8 or -9) end
+		for n = 2, 3 do r[n]:SetPoint("LEFT", r, "LEFT", speed and 46 or 68, n == 2 and 8 or -9) end
 		if speed then
 			UI.Paint(r[2], "SetTextColor", "text")
 			L.Say(r[2], e.g or "No guild")
@@ -332,7 +370,7 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		if b then pname:SetText(b[2]) end
 		cols:SetShown(not searching and rows ~= nil)
 		cols.t[2]:SetText(m == "speed" and "Guild" or "Name")
-		cols.t[2]:SetPoint("LEFT", cols, "LEFT", m == "speed" and 42 or 64, 0)
+		cols.t[2]:SetPoint("LEFT", cols, "LEFT", m == "speed" and 46 or 68, 0)
 		cols.t[3]:SetText(m == "dps" and "DPS" or m == "hps" and "HPS" or "Time")
 		cols.t[4]:SetText(m == "speed" and "Deaths" or "Time")
 		ranks:Set(not searching and rows or {})
@@ -348,7 +386,7 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 end, onShow = function(body) body.Draw() end })
 
 screen("bosses", "Choose a boss", function(body, s)
-	body.list = list(s, function(p) return line(p, 46, { { 14, 280, "LEFT", 15, nil, "medium" } }) end, function(r, b)
+	body.list = list(s, function(p) return line(p, 46, { { 10, 280, "LEFT", 15, nil, "medium" } }) end, function(r, b)
 		r[1]:SetText(b[2])
 		r.go = function() if body.of then app.db.gboss = b[1] or nil else app.db.boss = b[1] end app:Back() end
 	end)
@@ -368,7 +406,7 @@ end)
 local function three(parent, labels) -- a row of numbers with small names under them
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(W, 64)
-	UI.Box(f, 12, "surface")
+	UI.Box(f, 20, "surface")
 	for i, l in ipairs(labels) do
 		local w = W / #labels
 		f[i] = UI.Text(f, "", { size = 20, weight = "bold", justify = "CENTER", width = w - 6 })
@@ -389,13 +427,13 @@ local function character(name, mine)
 		body.sub = UI.Text(top, "", { size = 12, color = "sub", width = W - 60 })
 		body.sub:SetPoint("TOPLEFT", top, "TOPLEFT", 54, -28)
 		s:Add(top, 2, X)
-		body.guild = s:Add(UI.Button(s.body, { text = "Guild", style = "soft", width = W, height = 38, onClick = function() if body.gid then app:Open("guild", { body.gid }) end end }), 10, X)
+		body.guild, body.gname = chooser(s, 10, function() if body.gid then app:Open("guild", { body.gid }) end end)
 		local z = {}
 		for i, e in ipairs(L.zones) do z[i] = { e.id, e.name } end
 		body.zone = L.zones[2] and L.zones[2].id or L.zones[1] and L.zones[1].id
 		if #z > 1 then body.seg = s:Add(UI.Segment(s.body, { options = z, width = W, get = function() return body.zone end, set = function(v) body.zone = v body.Zone() end }), 10, X) end
 		body.avg = s:Add(three(s.body, { "Best avg.", "Median avg.", "All Stars" }), 10, X)
-		body.pos = s:Add(three(s.body, { "World", "Region", "Server" }), 8, X)
+		body.pos = s:Add(three(s.body, { "World", "Region", "Server" }), 10, X)
 		body.cols = head(s, { { 10, 150, "LEFT", "Boss" }, { 196, 40, "RIGHT", "Best" }, { 238, 42, "RIGHT", "Med." }, { 282, 50, "RIGHT", "DPS" } })
 		body.list = list(s, function(p) return line(p, 46, { { 10, 186, "LEFT", 14, nil, "medium", 8 }, { 10, 186, "LEFT", 11, "sub", nil, -9 }, { 196, 40, "RIGHT", 16, nil, "bold" }, { 238, 42, "RIGHT", 13 }, { 282, 50, "RIGHT", 13, "sub" } }) end, function(r, b)
 			local e = b.e
@@ -445,7 +483,7 @@ local function character(name, mine)
 		end
 		body.gid = who and who.gid
 		body.guild:SetShown(who and who.g and body.gid and true or false)
-		if who and who.g then body.guild.label:SetText(who.g) end
+		if who and who.g then L.Say(body.gname, who.g) end
 		body.Zone()
 	end)
 end
@@ -459,14 +497,14 @@ screen("parses", "", function(body, s)
 	-- the parses as points on a line, the oldest at the left
 	local box = CreateFrame("Frame", nil, s.body)
 	box:SetSize(W, 150)
-	UI.Box(box, 12, "surface")
+	UI.Box(box, 20, "surface")
 	local dots, joins, grid = {}, {}, {}
 	for i, p in ipairs({ 100, 75, 50, 25 }) do
 		local g = fill(box, "line", nil, "BORDER")
-		g:SetSize(W - 50, 1)
-		g:SetPoint("LEFT", box, "BOTTOMLEFT", 38, 14 + p * 1.18)
+		g:SetSize(W - 58, 1)
+		g:SetPoint("LEFT", box, "BOTTOMLEFT", 42, 14 + p * 1.18)
 		grid[i] = UI.Text(box, p, { size = 10, color = "sub", justify = "RIGHT", width = 22 })
-		grid[i]:SetPoint("LEFT", box, "BOTTOMLEFT", 8, 14 + p * 1.18)
+		grid[i]:SetPoint("LEFT", box, "BOTTOMLEFT", 12, 14 + p * 1.18)
 	end
 	body.box = s:Add(box, 10, X)
 	function body.Points(l)
@@ -487,7 +525,7 @@ screen("parses", "", function(body, s)
 			joins[i]:SetShown(i <= n and i > 1)
 			if i <= n then
 				local e = l[n + 1 - i] -- the newest comes first in the list
-				local px, py = 52 + (n > 1 and (i - 1) / (n - 1) or .5) * (W - 80), 14 + e.p * 1.18
+				local px, py = 56 + (n > 1 and (i - 1) / (n - 1) or .5) * (W - 88), 14 + e.p * 1.18
 				d:ClearAllPoints()
 				d:SetPoint("CENTER", box, "BOTTOMLEFT", px, py)
 				for _, r in ipairs(RANK) do if e.p >= r[1] then UI.Paint(d, "SetVertexColor", r[light() and 3 or 2]) break end end
@@ -550,21 +588,13 @@ local function guild(name, mine)
 		end)
 		body.seg = s:Add(UI.Segment(s.body, { options = { { "ranks", "Rankings" }, { "bosses", "Bosses" }, { "logs", "Logs" }, { "people", "Members" } }, width = W, get = function() return body.show end, set = function(v) body.show = v body.Part() end }), 14, X)
 		-- the best parses of its members: on one boss, or on average over the raid
-		body.pick = CreateFrame("Button", nil, s.body)
-		body.pick:SetSize(W, 40)
-		UI.Box(body.pick, 12, "surface")
-		body.pickname = UI.Text(body.pick, "", { size = 14, weight = "bold", width = W - 60 })
-		body.pickname:SetPoint("LEFT", body.pick, "LEFT", 14, 0)
-		UI.Glyph(body.pick, "chevron", 18, "sub"):SetPoint("RIGHT", body.pick, "RIGHT", -12, 0)
-		body.pick:RegisterForClicks("LeftButtonUp")
-		body.pick:SetScript("OnClick", function() for _, e in ipairs(L.zones) do if e.id == body.zone then app:Open("bosses", { name = e.name, bosses = e.bosses, of = name }) end end end)
-		s:Add(body.pick, 8, X)
-		body.heal = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" } }, width = W, get = function() return body.metric end, set = function(v) body.metric = v body.Part() end }), 8, X)
+		body.pick, body.pickname = chooser(s, 10, function() for _, e in ipairs(L.zones) do if e.id == body.zone then app:Open("bosses", { name = e.name, bosses = e.bosses, of = name }) end end end)
+		body.heal = s:Add(UI.Segment(s.body, { options = { { "dps", "Damage" }, { "hps", "Healing" } }, width = W, get = function() return body.metric end, set = function(v) body.metric = v body.Part() end }), 10, X)
 		body.rcols = head(s, { { 2, 28, "RIGHT", "#" }, { 64, 130, "LEFT", "Name" }, { 200, 50, "RIGHT", "" }, { 256, 74, "RIGHT", "" } })
 		body.best = list(s, function(p)
 			local r = line(p, 38, { { 2, 28, "RIGHT", 13, "sub" }, { 64, 146, "LEFT", 14, nil, "medium" }, { 210, 40, "RIGHT", 16, nil, "bold" }, { 256, 74, "RIGHT", 13, "sub" } })
 			r.icon:SetSize(24, 24)
-			r.icon:SetPoint("LEFT", r, "LEFT", 35, 0)
+			r.icon:SetPoint("LEFT", r, "LEFT", 39, 0)
 			return r
 		end, function(r, e, i)
 			r[1]:SetText(i)
@@ -712,14 +742,16 @@ screen("fight", "", function(body, s)
 	body.low = s:Add(UI.Text(s.body, "", { size = 13, color = "sub", width = W }), 2, X + 4)
 	body.what = "dmg"
 	body.seg = s:Add(UI.Segment(s.body, { options = { { "dmg", "Damage" }, { "heal", "Healing" }, { "taken", "Taken" } }, width = W, get = function() return body.what end, set = function(v) body.what = v body.Rows() end }), 10, X)
-	body.cols = head(s, { { 2, 32, "RIGHT", "Parse" }, { 68, 140, "LEFT", "Name" }, { 204, 62, "RIGHT", "Amount" }, { 270, 60, "RIGHT", "DPS" } })
+	body.cols = head(s, { { 10, 44, "LEFT", "Parse" }, { 74, 134, "LEFT", "Name" }, { 204, 62, "RIGHT", "Amount" }, { 270, 60, "RIGHT", "DPS" } })
 	body.list = list(s, function(p)
-		local r = line(p, 38, { { 2, 30, "RIGHT", 15, nil, "bold" }, { 68, 140, "LEFT", 14, nil, "medium" }, { 204, 62, "RIGHT", 13, "sub" }, { 270, 60, "RIGHT", 14, nil, "medium" } })
+		local r = line(p, 38, { { 2, 30, "RIGHT", 15, nil, "bold" }, { 74, 134, "LEFT", 14, nil, "medium" }, { 204, 62, "RIGHT", 13, "sub" }, { 270, 60, "RIGHT", 14, nil, "medium" } })
 		r.icon:SetSize(24, 24)
-		r.icon:SetPoint("LEFT", r, "LEFT", 38, 0)
-		r.bar = fill(r, "accent", .3, "BORDER")
-		r.bar:SetPoint("LEFT", r, "LEFT", 64, 0)
-		r.bar:SetHeight(32)
+		r.icon:SetPoint("LEFT", r, "LEFT", 42, 0)
+		r.bar = CreateFrame("Frame", nil, r) -- under the words
+		r.bar:SetFrameLevel(r:GetFrameLevel())
+		r.bar:SetPoint("LEFT", r, "LEFT", 70, 0)
+		r.bar:SetHeight(30)
+		r.bar.box = UI.Box(r.bar, 8, "accent", .3)
 		return r
 	end, function(r, e)
 		local v = e[body.what] or 0
@@ -727,8 +759,8 @@ screen("fight", "", function(body, s)
 		class(r[2], e.class, e.name)
 		r[3]:SetText(L.Short(v)) r[4]:SetText(L.Num(v / body.f.s))
 		specIcon(r.icon, e.class, e.spec)
-		r.bar:SetWidth(math.max(1, (W - 64) * v / math.max(1, body.most)))
-		UI.Paint(r.bar, "SetVertexColor", CLASS[e.class] or "accent", .28)
+		r.bar:SetWidth(math.max(17, (W - 78) * v / math.max(1, body.most)))
+		r.bar.box:SetColor(CLASS[e.class] or "accent", .26)
 		r.go = function() app:Open("player", { body.key, e.id }) end
 	end)
 	body.miss = missing(s)
@@ -768,7 +800,7 @@ local function whoTop(body, s)
 	local top = CreateFrame("Frame", nil, s.body or s)
 	top:SetSize(W, 46)
 	body.icon = L.Pic(top, 38)
-	body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
+	body.icon:SetPoint("LEFT", top, "LEFT", 0, 0)
 	body.name = UI.Text(top, "", { size = 17, weight = "bold", width = W - 110 })
 	body.name:SetPoint("TOPLEFT", top, "TOPLEFT", 50, -4)
 	body.sub = UI.Text(top, "", { size = 12, color = "sub", width = W - 100 })
@@ -784,13 +816,14 @@ screen("player", "", function(body, s)
 	body.seg = s:Add(UI.Segment(s.body, { options = { { "damage", "Damage" }, { "buffs", "Buffs" }, { "casts", "Casts" } }, width = W, get = function() return body.what end, set = function(v) body.what = v body.Rows() end }), 10, X)
 	body.cols = head(s, { { 44, 150, "LEFT", "Ability" }, { 196, 70, "RIGHT", "" }, { 270, 60, "RIGHT", "" } })
 	body.list = list(s, function(p)
-		local r = line(p, 44, { { 44, 170, "LEFT", 14, nil, "medium", 8 }, { 44, 288, "LEFT", 11, "sub", nil, -9 }, { 196, 70, "RIGHT", 13, "sub", nil, 8 }, { 270, 60, "RIGHT", 14, nil, "medium", 8 } })
+		local r = line(p, 50, { { 44, 170, "LEFT", 14, nil, "medium", 12 }, { 44, 288, "LEFT", 11, "sub", nil, -4 }, { 196, 70, "RIGHT", 13, "sub", nil, 12 }, { 270, 60, "RIGHT", 14, nil, "medium", 12 } })
 		r.icon:SetSize(28, 28)
-		r.icon:SetPoint("LEFT", r, "LEFT", 8, 0)
+		r.icon:SetPoint("LEFT", r, "LEFT", 13, 0)
 		r.icon:Show()
-		r.bar = fill(r, "accent", .35, "BORDER")
-		r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44, 2)
+		r.bar = CreateFrame("Frame", nil, r)
+		r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 48, 6)
 		r.bar:SetHeight(3)
+		UI.Box(r.bar, 1.5, UI.IsGlass() and "print" or "accent")
 		r.bits = {}
 		L.Tip(r, function(self) return self.a end)
 		return r
@@ -799,16 +832,16 @@ screen("player", "", function(body, s)
 		L.Icon(r.icon, e.a)
 		r[1]:SetText((L.Ability(e.a)))
 		r[2]:SetText(e.sub) r[3]:SetText(e.mid) r[4]:SetText(e.right)
-		r.bar:SetShown(e.part ~= nil)
-		if e.part then r.bar:SetWidth(math.max(1, (W - 54) * e.part)) end
+		r.bar:SetShown((e.part or 0) > .005)
+		if e.part then r.bar:SetWidth(math.max(3, (W - 64) * e.part)) end
 		local n = e.on and #e.on or 0 -- a buff: when it was up, across the row
 		for i = 1, math.max(n, #r.bits) do
 			local b = r.bits[i]
-			if i <= n and not b then b = fill(r, "good", .8, "BORDER") b:SetHeight(4) r.bits[i] = b end
+			if i <= n and not b then b = CreateFrame("Frame", nil, r) UI.Box(b, 1.5, "good", .85) b:SetHeight(3) r.bits[i] = b end
 			b:SetShown(i <= n)
 			if i <= n then
-				b:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 44 + (W - 54) * e.on[i][1] / body.f.s, 3)
-				b:SetWidth(math.max(1.5, (W - 54) * (e.on[i][2] - e.on[i][1]) / body.f.s))
+				b:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 48 + (W - 64) * e.on[i][1] / body.f.s, 6)
+				b:SetWidth(math.max(3, (W - 64) * (e.on[i][2] - e.on[i][1]) / body.f.s))
 			end
 		end
 	end)
@@ -862,31 +895,23 @@ end)
 ---------------------------------------------------------------------------
 local wide
 local function lay(f, log, title, back) -- the phone on its side
+	if wide and wide.glass ~= UI.IsGlass() then wide:Hide() wide = nil end -- made anew in the other style
 	if not wide then
-		wide = CreateFrame("Frame", "WoWMobileLogsWide", UIParent)
-		wide:SetFrameStrata("HIGH")
-		wide:SetSize(860, 520)
-		wide:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-		wide:EnableMouse(true)
-		wide:SetMovable(true)
-		wide:SetClampedToScreen(true)
-		wide:RegisterForDrag("LeftButton")
-		wide:SetScript("OnDragStart", wide.StartMoving)
-		wide:SetScript("OnDragStop", wide.StopMovingOrSizing)
-		if UISpecialFrames then table.insert(UISpecialFrames, "WoWMobileLogsWide") end -- Escape closes it
-		UI.Box(wide, 46, { .16, .17, .2 })
-		local glass = CreateFrame("Frame", nil, wide)
-		glass:SetPoint("TOPLEFT", wide, "TOPLEFT", 10, -10)
-		glass:SetSize(840, 500)
-		UI.Box(glass, 38, "bg")
+		wide = UI.Window("WoWMobileLogsWide", 864, 524) -- Escape closes it
+		wide.glass = UI.IsGlass()
+		local glass = wide.screen
 		wide.title = UI.Text(glass, "", { size = 15, weight = "bold", width = 480 })
-		wide.title:SetPoint("TOPLEFT", glass, "TOPLEFT", 26, -18)
-		wide.t = L.Timeline(glass, 800, 432, true)
-		wide.t:SetPoint("TOPLEFT", glass, "TOPLEFT", 20, -52)
+		wide.title:SetPoint("LEFT", glass, "TOPLEFT", 26, -31)
+		local card = CreateFrame("Frame", nil, glass)
+		card:SetPoint("TOPLEFT", glass, "TOPLEFT", 16, -56)
+		card:SetSize(wide.wide - 32, wide.high - 72)
+		UI.Box(card, 20, "surface")
+		wide.t = L.Timeline(card, wide.wide - 52, wide.high - 84, true)
+		wide.t:SetPoint("TOPLEFT", card, "TOPLEFT", 10, -4)
 		wide.t.hint = "Drag to move. Wheel: along the fight, with Shift up and down, with Ctrl closer."
 		for i, b in ipairs({ { "close", function() wide:Hide() if wide.back then wide.back() end end }, { "plus", function() wide.t:Zoom(1) end }, { "minus", function() wide.t:Zoom(-1) end } }) do
-			local k = b[1] == "minus" and UI.Button(glass, { text = "-", style = "soft", width = 34, height = 34, onClick = b[2] }) or UI.IconButton(glass, { glyph = b[1], size = 34, color = "text", background = "raised", onClick = b[2] })
-			k:SetPoint("TOPRIGHT", glass, "TOPRIGHT", -22 - (i - 1) * 42, -12)
+			local k = UI.IconButton(glass, { glyph = b[1], size = 34, color = "text", background = "raised", onClick = b[2] })
+			k:SetPoint("TOPRIGHT", glass, "TOPRIGHT", -20 - (i - 1) * 42, -13)
 			wide[b[1]] = k
 		end
 	end
@@ -904,7 +929,7 @@ app:AddScreen("timeline", { title = "Timeline", keep = function(arg) return arg 
 	top:SetPoint("TOPLEFT", body, "TOPLEFT", X, 0)
 	local bar = CreateFrame("Frame", nil, body)
 	bar:SetSize(W, 38)
-	bar:SetPoint("TOPLEFT", body, "TOPLEFT", X, -54)
+	bar:SetPoint("TOPLEFT", body, "TOPLEFT", X, -56)
 	body.seg = UI.Segment(bar, { options = { { false, "Casts" }, { "buffs", "Buffs" } }, width = 150, get = function() return body.what or false end, set = function(v) body.what = v body.t.keep = true body.t:Set(body.log, body.f.s, v or nil) body.t.keep = nil end })
 	body.seg:SetPoint("LEFT", bar, "LEFT", 0, 0)
 	local turn = UI.Button(bar, { text = "Wide", style = "soft", width = 84, height = 34, onClick = function()
@@ -914,10 +939,19 @@ app:AddScreen("timeline", { title = "Timeline", keep = function(arg) return arg 
 	turn:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
 	local plus = UI.IconButton(bar, { glyph = "plus", size = 34, color = "text", background = "raised", onClick = function() body.t:Zoom(1) end })
 	plus:SetPoint("RIGHT", turn, "LEFT", -8, 0)
-	local minus = UI.Button(bar, { text = "-", style = "soft", width = 34, height = 34, onClick = function() body.t:Zoom(-1) end })
+	local minus = UI.IconButton(bar, { glyph = "minus", size = 34, color = "text", background = "raised", onClick = function() body.t:Zoom(-1) end })
 	minus:SetPoint("RIGHT", plus, "LEFT", -6, 0)
-	body.t = L.Timeline(body, body:GetWidth() - 16, body:GetHeight() - 104)
-	body.t:SetPoint("TOPLEFT", body, "TOPLEFT", 8, -100)
+	body.card = CreateFrame("Frame", nil, body)
+	body.card:SetPoint("TOPLEFT", body, "TOPLEFT", X, -106)
+	UI.Box(body.card, 20, "surface")
+	body.t = L.Timeline(body.card, W - 16, body:GetHeight() - 122)
+	body.t:SetPoint("TOPLEFT", body.card, "TOPLEFT", 8, -4)
+	local function high(waits) -- the notice at the bottom doesn't lie over it
+		local h = body:GetHeight() - 114 - (waits and 58 or 0)
+		body.card:SetSize(W, h)
+		body.t:High(h - 8)
+	end
+	high(false)
 	body.t.hint = "Drag to move, point at a cast to read it."
 	body.bar = bar
 	local area = CreateFrame("Frame", nil, body)
@@ -925,6 +959,7 @@ app:AddScreen("timeline", { title = "Timeline", keep = function(arg) return arg 
 	area:SetSize(body:GetWidth(), 200)
 	local s = UI.Scroll(area)
 	s.bar = waitbar(s, body)
+	s.bar.onRoom = high
 	body.area, body.bar2, body.miss = area, s.bar, missing(s)
 end, onShow = function(body, arg)
 	arg = arg or body.arg
@@ -936,7 +971,7 @@ end, onShow = function(body, arg)
 	body.log = L.D.logs[arg[1] .. ":" .. tostring(arg[2])]
 	if body.who then about(body, f, body.who) end
 	local on = body.log ~= nil
-	body.bar:SetShown(on) body.t:SetShown(on) body.area:SetShown(not on)
+	body.bar:SetShown(on) body.card:SetShown(on) body.area:SetShown(not on)
 	body.bar2:Refresh()
 	if on then body.t:Set(body.log, f.s, body.what or nil) else body.miss:Set("log", arg[1] .. ":" .. tostring(arg[2]), "The timeline of " .. (body.who and body.who.name or "this player")) end
 end })
