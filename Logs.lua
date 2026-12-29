@@ -13,7 +13,7 @@ local function fit(c)
 	if c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", color = { .659, .251, .176 }, version = "0.9", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", color = { .659, .251, .176 }, version = "0.10", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "circle" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
