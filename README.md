@@ -15,7 +15,7 @@ Warcraft Logs, in the game. An app for [WoW Mobile](https://github.com/boyaloxer
 1. Install [WoW Mobile](https://github.com/boyaloxer/wow-mobile).
 2. Press **Code**, then **Download ZIP**. Put the folder from it in `World of Warcraft/_forever_/Interface/AddOns` and rename it to `WoWMobile_Logs`.
 3. Get the [Charging Dock (WoW Mobile Companion App)](https://github.com/boyaloxer/wow-mobile-charging-dock), a small program for Windows and Mac. An
-   addon can't go online, so the dock brings the logs. **[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest)** (the Mac build has not been tried on a real Mac).
+   addon can't go online, so the dock brings the logs. **[Download the latest release](https://github.com/boyaloxer/wow-mobile-charging-dock/releases/latest)** (the dock runs on a Mac, but Logs has not been tried there yet).
 4. Give it your Warcraft Logs key, as below, then restart the game.
 
 Your own page, your guild and the rankings come by themselves. For anything else press **Get it**, then **Check**. **Update**, at the top of a page, gets its newest logs.
