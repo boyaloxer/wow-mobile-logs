@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.15", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.16", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -394,6 +394,8 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 	end)
 	local none = missing(s)
 	local note = s:Paragraph("")
+	local empty = UI.Empty and s:Add(UI.Empty(s.body, W, { icon = app.icon, mark = app.mark, marks = true }), 16, X)
+	if empty then empty:Say("Nothing here yet", "The Charging Dock on your computer brings the rankings from Warcraft Logs, with your own API key.") end
 	s:Add(s.bar.room, 0, X)
 	function body.Draw(fresh)
 		local want = strtrim(text)
@@ -420,6 +422,7 @@ app:AddScreen("main", { title = "Logs", keep = function(_, body) return nil, bod
 		s.bar:Refresh()
 		body.up:Refresh()
 		note:SetText(L.real and L.Note("rankings", b and b[1] .. ":" .. m) or "Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.")
+		if empty then empty:SetShown(not L.real) note:SetShown(L.real and true or false) end
 		s:Layout()
 		if fresh then s:ScrollTo(0, true) end
 	end
@@ -538,7 +541,12 @@ character("me", true)
 
 -- every parse of one player on one boss
 screen("parses", "", function(body, s)
-	body.name = s:Add(UI.Text(s.body, "", { size = 18, weight = "bold", width = W }), 4, X + 4)
+	local top = s:Add(CreateFrame("Frame", nil, s.body), 4, X)
+	top:SetSize(W, 34)
+	body.icon = UI.Icon(top, 32)
+	body.icon:SetPoint("LEFT", top, "LEFT", 2, 0)
+	body.name = UI.Text(top, "", { size = 18, weight = "bold", width = W - 48 })
+	body.name:SetPoint("LEFT", top, "LEFT", 44, 0)
 	body.sum = s:Add(three(s.body, { "Best", "Median", "Kills", "Fastest" }), 12, X)
 	-- the parses as points on a line, the oldest at the left
 	local box = CreateFrame("Frame", nil, s.body)
@@ -601,6 +609,7 @@ end, function(body, arg)
 	local who = c or arg[3] or {}
 	body.whose = who.name
 	class(body.name, who.class, who.name or "")
+	specIcon(body.icon, who.class, who.spec)
 	body.sum:SetShown(e ~= nil)
 	if e then parse(body.sum[1], e.best) parse(body.sum[2], e.med) body.sum[3]:SetText(e.kills) body.sum[4]:SetText(L.Clock(e.fast)) end
 	body.box:SetShown(#l > 1)

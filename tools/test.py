@@ -22,7 +22,7 @@ def check(s, what, code=None):
     assert not s.errors(), f"FAILED: {what}: Lua errors\n" + "\n".join(s.errors())
     done += 1; print("ok  ", what)
 AD = ("WoWMobile", "WoWMobile_Logs"); ON = "WoWMobileDB={phone={welcomed=true,logins=9}%s} IsShiftKeyDown=function() return SIM.sh end IsControlKeyDown=function() return SIM.ct end "
-s = Sim(saved=ON % "", addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs"); check(s, "with nothing from the dock it says so", "SIM.find('Nothing from Warcraft Logs yet. The Charging Dock brings it, with your own API key.')"); shot(s, "0-empty")
+s = Sim(saved=ON % "", addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs"); check(s, "with nothing from the dock it says so", "SIM.find('Nothing here yet')"); shot(s, "0-empty")
 s.do("SIM.press('You') SIM.go(.6)"); check(s, "it knows who plays, without the dock", "SIM.find('Jaina') and SIM.find('Get it')"); s.do("SIM.press('Your guild') SIM.go(.6)"); check(s, "no guild yet", "A:CurrentScreen()=='mine'")
 
 # invented people, in the shape of the real thing
