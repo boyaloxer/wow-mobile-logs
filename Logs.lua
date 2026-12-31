@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.17", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.18", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -555,8 +555,9 @@ screen("parses", "", function(body, s)
 	local dots, joins, grid = {}, {}, {}
 	for i, p in ipairs({ 100, 75, 50, 25 }) do
 		local g = fill(box, "line", nil, "BORDER")
-		g:SetSize(W - 58, 1)
-		g:SetPoint("LEFT", box, "BOTTOMLEFT", 42, 14 + p * 1.18)
+		g:SetWidth(W - 58)
+		if UI.Hair then UI.Hair(g) else g:SetHeight(1) end
+		g:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 42, 14 + p * 1.18)
 		grid[i] = UI.Text(box, p, { size = 10, color = "sub", justify = "RIGHT", width = 22 })
 		grid[i]:SetPoint("LEFT", box, "BOTTOMLEFT", 12, 14 + p * 1.18)
 	end

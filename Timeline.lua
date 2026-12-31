@@ -138,7 +138,8 @@ function L.Timeline(parent, w, h, names)
 			r.y = high
 			if rows[i + 1] and rows[i + 1].group == r.group then -- a fine line under it
 				local s = stripes:Get()
-				s:SetSize(wide, 1)
+				s:SetWidth(wide)
+				if UI.Hair then UI.Hair(s) else s:SetHeight(1) end
 				s:SetPoint("TOPLEFT", viewC, "TOPLEFT", 0, -high - ROW)
 				UI.Paint(s, "SetVertexColor", "line")
 			end
