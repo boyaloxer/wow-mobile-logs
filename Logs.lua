@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.16", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.17", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -56,7 +56,7 @@ local function line(parent, h, cols, onClick)
 	local r = CreateFrame("Button", nil, parent)
 	r:SetSize(W, h)
 	r.back = fill(r, "line", nil, "BORDER") -- between it and the one above
-	r.back:SetHeight(1)
+	if UI.Hair then UI.Hair(r.back) else r.back:SetHeight(1) end
 	r.back:SetPoint("TOPLEFT", r, "TOPLEFT", 14, 0)
 	r.back:SetPoint("TOPRIGHT", r, "TOPRIGHT", -14, 0)
 	r.over = CreateFrame("Frame", nil, r) -- lights up under the pointer
