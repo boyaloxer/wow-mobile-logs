@@ -125,5 +125,12 @@ z = Sim(saved=ON % "" + LOAD + DATA + NOME + "local _,g=next(WoWMobile_LogsData.
 check(z, "without the player's own page their guild is there all the same", "A.screens.mine.body.g and A.screens.mine.body.g.name==GN and not SIM.find('The Charging Dock will know your guild.')"); shot(z, "j-guild")
 z = Sim(saved=ON % "" + LOAD + DATA + "GetGuildInfo=function() return 'Small Band' end ", addons=AD); z.do(GO + "SIM.press('Your guild') SIM.go(.6)")
 check(z, "a guild the dock doesn't have yet can be got by its name", "SIM.find('Small Band') and SIM.find('Get it')"); shot(z, "k-guild"); z.do("SIM.press('Get it') SIM.go(.2)"); check(z, "and it's on the list", "A.db.ask[1].kind=='guild' and A.db.ask[1].key=='small band'")
+# a member who was never asked for: what the guild's leaderboard has of them is there at once
+z = Sim(saved=ON % "" + LOAD + DATA + DRY, addons=AD); z.do(GO + "A:Open('char',{'bo crow@pvp-us',{name='Bo Crow',class='Mage',server='PvP',region='us',g='Oak'}}) SIM.go(.6)")
+check(z, "a member of the guild has a page without being asked for", "SIM.find('40.0') and SIM.find(\"From Oak's leaderboard\") and SIM.find('Not known yet') and SIM.find('Kills, medians and ranks') and SIM.find('Get it')"); shot(z, "l-member")
+z.do("SIM.press('Big Boss') SIM.go(.6)"); check(z, "and the kill opens", "A:CurrentScreen()=='fight'"); z.do("A:Back() SIM.go(.6) SIM.press('Get it') SIM.go(.3)"); check(z, "the rest can be got", "A.db.ask[1].key=='bo crow@pvp-us' and SIM.find('40.0')"); shot(z, "l-member-asked")
+z.do("SIM.press('Barrow') SIM.go(.3)"); check(z, "a raid the guild knows nothing of them in", "not SIM.find('40.0') and not SIM.find('Warcraft Logs shows no ranked kills in this raid.')")
+z = Sim(saved=ON % "" + LOAD + DATA + "WoWMobile_LogsData.characters['bo crow@pvp-us']={name='Bo Crow',class='Mage',server='PvP',region='us',miss={[1]=true},bosses={},zones={[2]={best=41,med=40,bosses={[201]={best=41,med=40,kills=2,v=500,fast=170}}}}} ", addons=AD); z.do(GO + "A:Open('char',{'bo crow@pvp-us'}) SIM.go(.6)")
+check(z, "read for the guild: the page of that raid is whole", "SIM.find('41.0') and SIM.find('2 kills, fastest 2:50') and not SIM.find('Get it')"); z.do("SIM.press('Barrow') SIM.go(.3)"); check(z, "and the other raid can be got", "SIM.find('Get it')")
 if CUT: print("cut off:", sorted(CUT))
 print(done, "checks passed")

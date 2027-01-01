@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.21", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.22", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -499,17 +499,23 @@ local function character(name, mine)
 			local e = b.e
 			r[1]:SetText(b.name)
 			UI.Paint(r[1], "SetTextColor", e and "text" or "faint")
-			r[2]:SetText(e and ("%d %s, fastest %s"):format(e.kills, e.kills == 1 and "kill" or "kills", L.Clock(e.fast)) or "No kill")
+			r[2]:SetText(e and not e.kills and ("From %s's leaderboard"):format(body.part) or e and ("%d %s, fastest %s"):format(e.kills, e.kills == 1 and "kill" or "kills", L.Clock(e.fast)) or body.part and "Not known yet" or "No kill")
 			parse(r[3], e and e.best) parse(r[4], e and e.med)
 			r[5]:SetText(e and L.Num(e.v) or "")
-			if e then r.go = function() app:Open("parses", { body.key, b.id, body.who }) end end
+			r.go = e and e.kills and function() app:Open("parses", { body.key, b.id, body.who }) end or e and e.code and function() openFight(e.code, e.f, b.name, body.who.name) end or nil
 		end)
 		body.miss = missing(s)
 		function body.Zone()
 			local c = L.D.characters[body.key]
 			local e = c and c.zones and c.zones[body.zone]
-			if body.seg then body.seg:SetShown(c ~= nil) body.seg:Refresh() end
-			for _, f in ipairs({ body.avg, body.pos, body.cols }) do f:SetShown(e ~= nil) end
+			local unknown = not c or c.miss and c.miss[body.zone]
+			local known, g = nil, nil
+			if unknown then known, g = L.FromGuild(body.who) end
+			local part = known and known[body.zone]
+			body.part = part and (g.name or "the guild")
+			if body.seg then body.seg:SetShown(c ~= nil or known ~= nil) body.seg:Refresh() end
+			body.pos:SetShown(e ~= nil)
+			for _, f in ipairs({ body.avg, body.cols }) do f:SetShown(e ~= nil or part ~= nil) end
 			local rows = {}
 			if e then
 				parse(body.avg[1], e.best, ("%.1f"):format(e.best)) parse(body.avg[2], e.med, ("%.1f"):format(e.med))
@@ -517,9 +523,14 @@ local function character(name, mine)
 				body.pos[1]:SetText(e.rank and L.Num(e.rank) or "-") body.pos[2]:SetText(e.regionrank and L.Num(e.regionrank) or "-") body.pos[3]:SetText(e.serverrank and L.Num(e.serverrank) or "-")
 				for _, z in ipairs(L.zones) do if z.id == body.zone then for _, b in ipairs(z.bosses) do rows[#rows + 1] = { id = b[1], name = b[2], e = e.bosses[b[1]] } end end end
 			end
+			if part then -- what the guild's leaderboard has of them
+				parse(body.avg[1], part.best, ("%.1f"):format(part.best)) parse(body.avg[2], nil) body.avg[3]:SetText("-")
+				for _, z in ipairs(L.zones) do if z.id == body.zone then for _, b in ipairs(z.bosses) do rows[#rows + 1] = { id = b[1], name = b[2], e = part.bosses[b[1]] } end end end
+			end
 			body.list:Set(rows)
 			body.miss:Hide()
-			if c and not e and not L.Asked(app, "character", body.key) and not L.None("character", body.key) then
+			if part then body.miss:Set("character", body.key, "Kills, medians and ranks")
+			elseif c and not e and not unknown and not L.Asked(app, "character", body.key) and not L.None("character", body.key) then
 				body.miss:Say(c.name or "", next(c.zones or {}) and "Warcraft Logs shows no ranked kills in this raid." or "Warcraft Logs shows no ranked kills yet.")
 			elseif not e and body.who then body.miss:Set("character", body.key, body.who.name) end
 			s:Layout()

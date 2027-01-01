@@ -167,6 +167,39 @@ function L.GuildBest(g, zone, boss, metric)
 	return out
 end
 
+-- What a guild's leaderboard knows of somebody: their best on each boss. For who isn't on the phone themselves.
+-- -> { [zone] = { best, bosses = { [id] = { best, v, code, f } } } }, the guild
+function L.FromGuild(who)
+	if not (who and who.name) then return end
+	local name = who.name:lower()
+	for _, g in pairs(L.D.guilds) do
+		if (g.server or ""):lower() == (who.server or ""):lower() and (g.region or ""):lower() == (who.region or ""):lower() then
+			local all, any = { dps = {}, hps = {} }, false
+			for boss, by in pairs(g.rankings or {}) do
+				local b = L.bosses[boss]
+				for metric, zones in pairs(all) do
+					for _, p in ipairs(b and by[metric] or {}) do
+						if p[1]:lower() == name then
+							local z = zones[b.zone.id] or { sum = 0, n = 0, bosses = {}, metric = metric }
+							zones[b.zone.id], any = z, true
+							z.sum, z.n = z.sum + p[4], z.n + 1
+							z.bosses[boss] = { best = p[4], v = p[5], code = p[6] ~= "" and p[6] or nil, f = p[7] }
+						end
+					end
+				end
+			end
+			if any then
+				local out = {}
+				for _, zones in pairs(all) do for id, z in pairs(zones) do
+					z.best = z.sum / z.n
+					if not out[id] or z.n > out[id].n or z.n == out[id].n and z.best > out[id].best then out[id] = z end
+				end end
+				return out, g
+			end
+		end
+	end
+end
+
 function L.Clock(s, tenths) if tenths then return ("%d:%04.1f"):format(s / 60, s % 60) end s = math.floor(s + .5) return ("%d:%02d"):format(s / 60, s % 60) end
 function L.Num(v) return BreakUpLargeNumbers(math.floor(v + .5)) end
 function L.Short(v) if v >= 1e6 then return ("%.2fm"):format(v / 1e6) elseif v >= 1e4 then return ("%.1fk"):format(v / 1e3) end return L.Num(v) end
