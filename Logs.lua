@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.18", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.19", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -659,10 +659,13 @@ local function guild(name, mine)
 			r[1]:SetText(i)
 			class(r[2], e[2], e[1])
 			specIcon(r.icon, e[2], e[3])
-			parse(r[3], e[4])
+			parse(r[3], e[4], e.n and ("%.1f"):format(e[4]) or nil)
 			r[4]:SetText(e.n and ("%d of %d"):format(e.n, e.of) or (e[5] or 0) > 0 and L.Num(e[5]) or "")
 			local g = body.g
-			r.go = e.n and function() app:Open("char", { L.Key(e[1], g.server, g.region), { name = e[1], class = e[2], spec = e[3], server = g.server, region = g.region, g = g.name } }) end or function() openFight(e[6], e[7], body.pickname:GetText(), e[1]) end
+			local key, who, b = L.Key(e[1], g.server, g.region), { name = e[1], class = e[2], spec = e[3], server = g.server, region = g.region, g = g.name }, app.db.gboss
+			r.go = e.n and function() app:Open("char", { key, who }) end
+				or (e[6] or "") == "" and function() app:Open("parses", { key, b, who }) end -- their best was in a raid that isn't in the guild's logs
+				or function() openFight(e[6], e[7], body.pickname:GetText(), e[1]) end
 		end)
 		body.norank = s:Add(UI.Text(s.body, "", { size = 13, color = "sub", width = W - 20, lines = 3 }), 14, X + 10)
 		body.cols = head(s, { { 10, 170, "LEFT", "" }, { 186, 60, "RIGHT", "" }, { 250, 80, "RIGHT", "" } })
