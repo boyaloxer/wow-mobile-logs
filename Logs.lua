@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.20", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.21", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -756,18 +756,18 @@ local function guild(name, mine)
 		end
 	end, function(body, arg)
 		local gid = arg and arg[1]
-		local me, self
-		if mine then me, self = L.Me() local c = me and L.D.characters[me] gid = c and c.gid end
+		local named
+		if mine then gid, named = L.MyGuild() end
 		local g = gid and L.D.guilds[gid]
 		body.g, body.gid = g, gid
-		local who = g or arg and arg[2]
+		local who = g or arg and arg[2] or named and { g = named }
 		body:SetTitle(mine and "Your guild" or "Guild")
 		L.Say(body.name, who and (g and g.name or who.g) or "Your guild")
 		body.sub:SetText(who and L.Where(who) .. (g and g.faction and ", " .. g.faction or "") .. (g and g.size and (", %d members"):format(g.size) or "") or "The Charging Dock will know your guild.")
 		body.Zone()
 		body.seg:SetShown(g ~= nil)
 		body.miss:Hide()
-		if not g and gid then body.miss:Set("guild", gid, who and (who.g or who.name) or "This guild") end
+		if not g and (gid or named) then body.miss:Set("guild", gid or named:lower(), who and (who.g or who.name) or "This guild") end
 	end, function(body) if body.g then return "guild", tostring(body.gid), body.g.name, nil, "guilds", tostring(body.gid) end end)
 end
 guild("guild")

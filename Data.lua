@@ -72,6 +72,20 @@ function L.Me()
 	end
 	return key, { name = name, class = class, server = server, region = region }
 end
+-- The player's guild -> its id, or only its name if the dock doesn't have it. The game knows it; else it's the one Warcraft Logs has the player in
+function L.MyGuild()
+	local me, self = L.Me()
+	local c = me and L.D.characters[me]
+	local name = GetGuildInfo and GetGuildInfo("player")
+	local hidden = rawget(_G, "issecretvalue")
+	if hidden and hidden(name) or type(name) ~= "string" or name == "" then name = nil end
+	local region = (self and self.region or c and c.region or ""):lower()
+	for id, g in pairs(name and L.D.guilds or {}) do
+		if type(g.name) == "string" and g.name:lower() == name:lower() and (region == "" or (g.region or ""):lower() == region) then return id, name end
+	end
+	if c and c.gid and (not name or (c.g or ""):lower() == name:lower()) then return c.gid, c.g end
+	return nil, name
+end
 function L.Where(x) return x.server and ("%s %s"):format((x.region or ""):upper(), x.server) or "" end
 function L.Home(f) local g = f.gid and L.D.guilds[f.gid] return g and g.server, g and g.region end
 

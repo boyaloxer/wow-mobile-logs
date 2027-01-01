@@ -119,5 +119,11 @@ DRY = "WoWMobile_LogsData.dry=time()+1500 "
 z = Sim(saved=ON % ",apps={logs={back={n='char',arg={'cy dune@pvp-us',{name='Cy Dune',class='Mage',server='PvP',region='us'}},at=time()},ask={{kind='character',key='cy dune@pvp-us',label='Cy Dune',at=time()-10}}}}" + LOAD + DATA + DRY, addons=AD); z.do("SIM.go(3) A=P.apps.logs L=A.logs")
 check(z, "no more scores this hour: it says until when", "SIM.find('No more scores this hour. Goes on at '..date('%H:%M',L.D.dry)..'.') and SIM.find('Warcraft Logs gives no more scores this hour. It comes by itself after '..date('%H:%M',L.D.dry)..'.') and SIM.find('Check')"); shot(z, "i-dry")
 z.do("L.D.dry=time()-5 A:Open('main') SIM.go(.6)"); check(z, "the next hour it waits as ever", "not SIM.find('No more scores this hour. Goes on at '..date('%H:%M',L.D.dry)..'.')")
+# the guild's page doesn't need the player's own
+NOME = "for k in pairs(WoWMobile_LogsData.characters) do WoWMobile_LogsData.characters[k]=nil end "
+z = Sim(saved=ON % "" + LOAD + DATA + NOME + "local _,g=next(WoWMobile_LogsData.guilds) GN=g.name GetGuildInfo=function() return GN end ", addons=AD); z.do(GO + "SIM.press('Your guild') SIM.go(.6)")
+check(z, "without the player's own page their guild is there all the same", "A.screens.mine.body.g and A.screens.mine.body.g.name==GN and not SIM.find('The Charging Dock will know your guild.')"); shot(z, "j-guild")
+z = Sim(saved=ON % "" + LOAD + DATA + "GetGuildInfo=function() return 'Small Band' end ", addons=AD); z.do(GO + "SIM.press('Your guild') SIM.go(.6)")
+check(z, "a guild the dock doesn't have yet can be got by its name", "SIM.find('Small Band') and SIM.find('Get it')"); shot(z, "k-guild"); z.do("SIM.press('Get it') SIM.go(.2)"); check(z, "and it's on the list", "A.db.ask[1].kind=='guild' and A.db.ask[1].key=='small band'")
 if CUT: print("cut off:", sorted(CUT))
 print(done, "checks passed")
