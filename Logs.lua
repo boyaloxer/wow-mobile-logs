@@ -17,7 +17,7 @@ local function fit(c)
 	elseif c[3] == "RIGHT" and c[1] >= 100 then o[1] = (c[1] + c[2]) * k - c[2] + IN elseif c[3] == "LEFT" then o[2] = c[2] * k end
 	return o
 end
-local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.19", author = "WoW Mobile", tablet = true, start = "main" })
+local app = WoWMobile:RegisterApp({ id = "logs", name = "Logs", icon = "Interface\\AddOns\\WoWMobile_Logs\\icon", mark = "Interface\\AddOns\\WoWMobile_Logs\\mark", marks = true, color = { .659, .251, .176 }, version = "0.20", author = "WoW Mobile", tablet = true, start = "main" })
 app.logs = L
 app:SetTabs({ { screen = "main", label = "Rankings", glyph = "signal" }, { screen = "me", label = "You", glyph = "person" }, { screen = "mine", label = "Your guild", glyph = "shield" } })
 
@@ -211,10 +211,14 @@ local function waitbar(s, body) -- at the bottom, over the page: nothing jumps w
 	end)
 	function f:Refresh()
 		local l, unsent = L.Waiting(app), false
-		for _, e in ipairs(l) do if L.unsent[e] then unsent = true end end
+		local dry = #l > 0
+		for _, e in ipairs(l) do
+			if L.unsent[e] then unsent = true end
+			dry = dry and L.Dry(e.kind)
+		end
 		local n = #l == 1 and "1 thing" or #l .. " things"
-		self.wait = not unsent and not L.tried and not app.db.old and not ready()
-		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or self.wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Charging Dock open?" or n .. " on the way.")
+		self.wait = not unsent and not dry and not L.tried and not app.db.old and not ready()
+		f.text:SetText(unsent and n .. " to get. Check reloads the screen." or dry and ("No more scores this hour. Goes on at %s."):format(dry) or self.wait and "Getting " .. n .. "..." or InCombatLockdown() and "Check again after the fight." or L.tried and "Nothing yet. Is the Charging Dock open?" or n .. " on the way.")
 		f.go:SetShown(not self.wait)
 		f.back:SetShown(self.wait) f.done:SetShown(self.wait)
 		f:SetShown(#l > 0)
@@ -266,10 +270,20 @@ local function missing(s)
 		self.kind, self.key, self.label, self.who = kind, key, label, who
 		local asked, none = L.Asked(app, kind, key), L.None(kind, key)
 		t:SetText(label)
-		d:SetText(asked and (L.unsent[L.Asked(app, kind, key)] and "On the list. Add more, or press Check." or "The Charging Dock is getting it.") or none and none .. "." or "Not on your phone yet.")
+		local dry = L.Dry(kind)
+		d:SetText(asked and (L.unsent[asked] and "On the list. Add more, or press Check." or dry and ("Warcraft Logs gives no more scores this hour. It comes by itself after %s."):format(dry) or "The Charging Dock is getting it.") or none and none .. "." or "Not on your phone yet.")
 		b:SetText(none and "Try again" or "Get it")
 		b:SetShown(not asked)
-		f:SetHeight(asked and 74 or 132)
+		f:SetHeight(asked and (dry and 92 or 74) or 132)
+		self:Show()
+		s:Layout()
+	end
+	function f:Say(label, why) -- it is here, and there is nothing in it
+		self.kind = nil
+		t:SetText(label)
+		d:SetText(why)
+		b:Hide()
+		f:SetHeight(74)
 		self:Show()
 		s:Layout()
 	end
@@ -505,7 +519,9 @@ local function character(name, mine)
 			end
 			body.list:Set(rows)
 			body.miss:Hide()
-			if not e and body.who then body.miss:Set("character", body.key, body.who.name) end
+			if c and not e and not L.Asked(app, "character", body.key) and not L.None("character", body.key) then
+				body.miss:Say(c.name or "", next(c.zones or {}) and "Warcraft Logs shows no ranked kills in this raid." or "Warcraft Logs shows no ranked kills yet.")
+			elseif not e and body.who then body.miss:Set("character", body.key, body.who.name) end
 			s:Layout()
 		end
 	end, function(body, arg)

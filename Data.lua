@@ -104,6 +104,9 @@ function L.Ask(app, kind, key, label, who)
 	while #q > 30 do table.remove(q, 1) end
 end
 function L.Asked(app, kind, key) for _, e in ipairs(L.Waiting(app)) do if e.kind == kind and e.key == key then return e end end end
+-- Warcraft Logs gives each key only so many scores an hour. Until when there are none, if something on the list waits for that
+local COSTLY = { character = true, parses = true, player = true, guild = true, rankings = true }
+function L.Dry(kind) local t = COSTLY[kind] and L.D and tonumber(L.D.dry) return t and t > time() and date("%H:%M", t) or nil end
 function L.None(kind, key) local d = L.D.done[kind .. ":" .. key] return d and d[2] or nil end -- why there is nothing
 function L.New(app) -- loads what came in since. True when it was something.
 	L.tried = true
@@ -114,6 +117,7 @@ function L.New(app) -- loads what came in since. True when it was something.
 	if type(N) ~= "table" or N.v ~= 3 or (tonumber(N.at) or 0) <= L.at then return false end
 	for _, k in ipairs({ "abilities", "rankings", "characters", "guilds", "reports", "fights", "logs", "done", "times" }) do for id, v in pairs(type(N[k]) == "table" and N[k] or {}) do L.D[k][id] = v end end
 	if type(N.zones) == "table" and #N.zones > 0 then L.D.zones = N.zones end
+	L.D.dry = N.dry
 	L.D.me, L.at, L.real = N.me or L.D.me, tonumber(N.at), true
 	L.Index()
 	return true

@@ -111,5 +111,13 @@ u.do("SIM.press('Your guild') SIM.go(.6)"); check(u, "your guild can be updated"
 u.do("A:Open('fight',{code='R',f=11}) SIM.go(.6)"); check(u, "a fight is over: nothing to update", "not " + UP)
 for what, x in (("an older file is left alone", "WoWMobile_LogsData={v=2,fights={}} "), ("and an empty one", "WoWMobile_LogsData={v=3} "), ("and one that isn't a table", "WoWMobile_LogsData=5 ")):
     s = Sim(saved=ON % "" + x, addons=AD); s.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) SIM.press('You') SIM.go(.6) SIM.press('Your guild') SIM.go(.6)"); check(s, what)
+# somebody without kills, and an hour without scores
+EMPTY = DATA + "WoWMobile_LogsData.characters['bo crow@pvp-us']={name='Bo Crow',class='Mage',server='PvP',region='us',level=60,zones={},bosses={}} "
+z = Sim(saved=ON % "" + LOAD + EMPTY, addons=AD); z.do("SIM.go(7) P.Phone.OpenApp('logs') SIM.go(1) A=P.apps.logs L=A.logs A:Open('char',{'bo crow@pvp-us'}) SIM.go(.6)")
+check(z, "somebody without kills: it says so, and there is nothing to get", "SIM.find('Warcraft Logs shows no ranked kills yet.') and not SIM.find('Get it') and not SIM.find('Not on your phone yet.') and " + UP); shot(z, "h-no-kills")
+DRY = "WoWMobile_LogsData.dry=time()+1500 "
+z = Sim(saved=ON % ",apps={logs={back={n='char',arg={'cy dune@pvp-us',{name='Cy Dune',class='Mage',server='PvP',region='us'}},at=time()},ask={{kind='character',key='cy dune@pvp-us',label='Cy Dune',at=time()-10}}}}" + LOAD + DATA + DRY, addons=AD); z.do("SIM.go(3) A=P.apps.logs L=A.logs")
+check(z, "no more scores this hour: it says until when", "SIM.find('No more scores this hour. Goes on at '..date('%H:%M',L.D.dry)..'.') and SIM.find('Warcraft Logs gives no more scores this hour. It comes by itself after '..date('%H:%M',L.D.dry)..'.') and SIM.find('Check')"); shot(z, "i-dry")
+z.do("L.D.dry=time()-5 A:Open('main') SIM.go(.6)"); check(z, "the next hour it waits as ever", "not SIM.find('No more scores this hour. Goes on at '..date('%H:%M',L.D.dry)..'.')")
 if CUT: print("cut off:", sorted(CUT))
 print(done, "checks passed")
